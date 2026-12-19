@@ -1,0 +1,241 @@
+<?php
+require_once __DIR__ . '/../config/app.php';
+$admin = requireAdmin();
+$pdo = getDbConnection();
+
+// Tambah laporan penemuan baru (dengan maksimal 3 sudut foto)
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['create_found'])) {
+    verifyCsrfOrFail();
+    $itemName = trim($_POST['item_name'] ?? '');
+    $categoryId = (int) ($_POST['category_id'] ?? 0);
+    $location = trim($_POST['location'] ?? '');
+    $reportDate = trim($_POST['report_date'] ?? '');
+    $finderName = trim($_POST['finder_name'] ?? '');
+    $storageLoc = trim($_POST['storage_location'] ?? '');
+    $description = trim($_POST['description'] ?? '');
+    $privateDetails = trim($_POST['private_details'] ?? '');
+    $publishNow = isset($_POST['publish_now']);
+
+    if ($itemName !== '' && $categoryId > 0 && $location !== '' && $description !== '') {
+        $publicCode = generatePublicCode($pdo, 'found');
+        $dateTime = date('Y-m-d H:i:s', strtotime($reportDate ?: 'now'));
+        $status = $publishNow ? 'published' : 'pending';
+
+        $stmt = $pdo->prepare("
+            INSERT INTO reports (admin_id, category_id, report_type, item_name, description, private_details, location, report_date, status, public_code, finder_name, storage_location)
+            VALUES (?, ?, 'found', ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ");
+        $stmt->execute([
+            $admin['admin_id'],
+            $categoryId,
+            $itemName,
+            $description,
+            $privateDetails !== '' ? $privateDetails : null,
+            $location,
+            $dateTime,
+            $status,
+            $publicCode,
+            $finderName !== '' ? $finderName : 'Petugas Pos',
+            $storageLoc !== '' ? $storageLoc : 'Pos Induk Lost & Found',
+        ]);
+        $newId = (int) $pdo->lastInsertId();
+
+        // Simpan 3 sudut foto (jika diupload, fallback ke aset default jika kosong untuk foto depan)
+        $angles = ['front' => 'photo_front', 'back' => 'photo_back', 'side' => 'photo_side'];
+        $hasPhoto = false;
+        foreach ($angles as $angle => $field) {
+            if (!empty($_FILES[$field]['name'])) {
+                $path = handlePhotoUpload($_FILES[$field], 'reports');
+                if ($path) {
+                    $pdo->prepare('INSERT INTO report_photos (report_id, photo_url, uploaded_by_admin, angle) VALUES (?, ?, ?, ?)')
+                        ->execute([$newId, $path, $admin['admin_id'], $angle]);
+                    $hasPhoto = true;
+                }
+            }
+        }
+        if (!$hasPhoto) {
+            $pdo->prepare("INSERT INTO report_photos (report_id, photo_url, uploaded_by_admin, angle) VALUES (?, 'assets/images/imgFotoBotolMinum.png', ?, 'front')")
+                ->execute([$newId, $admin['admin_id']]);
+        }
+
+        setFlash('success', "Laporan penemuan $publicCode ($itemName) berhasil dicatat.");
+        logAdminActivity($pdo, (int) $admin['admin_id'], 'CREATE_FOUND_REPORT', "Mencatat barang temuan $publicCode ($itemName).", 'report', $newId);
+    } else {
+        setFlash('danger', 'Lengkapi semua kolom wajib.');
+    }
+    redirect('admin/laporan-temuan.php');
+}
+
+$categories = $pdo->query('SELECT * FROM categories ORDER BY category_name ASC')->fetchAll();
+$reports = $pdo->query("
+    SELECT r.*, c.category_name,
+           (SELECT rp.photo_url FROM report_photos rp WHERE rp.report_id = r.report_id ORDER BY rp.photo_id ASC LIMIT 1) AS thumb_url
+    FROM reports r
+    JOIN categories c ON c.category_id = r.category_id
+    WHERE r.report_type = 'found'
+    ORDER BY r.created_at DESC
+")->fetchAll();
+
+$pageTitle = 'Laporan Penemuan';
+require __DIR__ . '/../includes/topbar_admin.php';
+?>
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4 animate-fade-up">
+  <div>
+    <h1 class="font-serif-display h3 mb-0" style="color: var(--warna-ink);">Laporan Penemuan</h1>
+    <div class="small text-muted">Catat barang temuan yang diserahkan ke pos beserta 3 foto sudut.</div>
+  </div>
+  <button type="button" class="btn btn-campus-primary" data-bs-toggle="modal" data-bs-target="#addFoundModal">
+    <i class="bi bi-plus-lg me-1"></i> Catat Penemuan Baru
+  </button>
+</div>
+
+<div class="campus-card p-4 animate-fade-up">
+  <div class="table-responsive">
+    <table class="table align-middle mb-0">
+      <thead class="table-light small text-muted">
+        <tr>
+          <th>Kode</th>
+          <th>Barang</th>
+          <th>Penemu</th>
+          <th>Lokasi &amp; Simpan</th>
+          <th>Tanggal</th>
+          <th>Status</th>
+          <th>Foto</th>
+        </tr>
+      </thead>
+      <tbody>
+        <?php foreach ($reports as $r): ?>
+          <tr>
+            <td class="fw-semibold"><?= e($r['public_code']) ?></td>
+            <td>
+              <div class="fw-semibold" style="color: var(--warna-ink);"><?= e($r['item_name']) ?></div>
+              <div class="small text-muted"><?= e($r['category_name']) ?></div>
+            </td>
+            <td><?= e($r['finder_name'] ?: '-') ?></td>
+            <td>
+              <div class="small fw-semibold"><?= e($r['location']) ?></div>
+              <div class="small text-muted"><?= e($r['storage_location'] ?: 'Pos Induk') ?></div>
+            </td>
+            <td><?= e(formatTanggal($r['report_date'])) ?></td>
+            <td><?= renderStatusBadge($r['status']) ?></td>
+            <td>
+              <button type="button" class="btn btn-campus-mist btn-sm" data-bs-toggle="modal" data-bs-target="#previewFoundPhoto<?= (int) $r['report_id'] ?>">
+                Pratinjau
+              </button>
+            </td>
+          </tr>
+
+          <!-- Modal Pratinjau Foto (sesuai Dialog 86:3733) -->
+          <div class="modal fade" id="previewFoundPhoto<?= (int) $r['report_id'] ?>" tabindex="-1" aria-hidden="true">
+            <div class="modal-dialog modal-dialog-centered">
+              <div class="modal-content border-0 rounded-4 overflow-hidden">
+                <div class="modal-accent-bar mt-2"></div>
+                <div class="modal-header border-0 pb-0">
+                  <div>
+                    <div class="small fw-bold text-uppercase text-muted" style="font-size: 11px;">LAMPIRAN &middot; <?= e($r['public_code']) ?></div>
+                    <h5 class="font-serif-display modal-title" style="color: var(--warna-ink);"><?= e($r['item_name']) ?></h5>
+                  </div>
+                  <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                  <p class="small text-muted">Lampiran laporan penemuan dari <?= e($r['finder_name'] ?: 'Petugas') ?>.</p>
+                  <div class="rounded-4 overflow-hidden text-center p-2" style="background: var(--warna-mist);">
+                    <img src="<?= e(url($r['thumb_url'] ?: 'assets/images/imgFotoBotolMinum.png')) ?>" alt="<?= e($r['item_name']) ?>" class="img-fluid rounded-3" style="max-height: 300px; object-fit: contain;">
+                  </div>
+                </div>
+                <div class="modal-footer border-0 pt-0">
+                  <button type="button" class="btn btn-campus-secondary btn-sm" data-bs-dismiss="modal">Tutup pratinjau</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        <?php endforeach; ?>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Modal Catat Penemuan Baru -->
+<div class="modal fade" id="addFoundModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-lg modal-dialog-centered">
+    <div class="modal-content border-0 rounded-4 overflow-hidden">
+      <div class="modal-accent-bar mt-2"></div>
+      <div class="modal-header border-0 pb-0">
+        <div>
+          <div class="small fw-bold text-uppercase text-muted" style="font-size: 11px;">PENCATATAN PETUGAS</div>
+          <h5 class="font-serif-display modal-title" style="color: var(--warna-ink);">Catat Laporan Penemuan</h5>
+        </div>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <form method="post" enctype="multipart/form-data">
+        <?= csrfField() ?>
+        <input type="hidden" name="create_found" value="1">
+        <div class="modal-body">
+          <div class="row g-3">
+            <div class="col-md-6">
+              <label class="form-label small fw-semibold">Nama barang *</label>
+              <input type="text" name="item_name" class="form-control" required>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label small fw-semibold">Kategori *</label>
+              <select name="category_id" class="form-select" required>
+                <?php foreach ($categories as $cat): ?>
+                  <option value="<?= (int) $cat['category_id'] ?>"><?= e($cat['category_name']) ?></option>
+                <?php endforeach; ?>
+              </select>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label small fw-semibold">Lokasi ditemukan *</label>
+              <input type="text" name="location" class="form-control" required>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label small fw-semibold">Waktu ditemukan</label>
+              <input type="datetime-local" name="report_date" class="form-control" value="<?= date('Y-m-d\TH:i') ?>">
+            </div>
+            <div class="col-md-6">
+              <label class="form-label small fw-semibold">Nama penemu</label>
+              <input type="text" name="finder_name" class="form-control" placeholder="Nama mahasiswa / petugas">
+            </div>
+            <div class="col-md-6">
+              <label class="form-label small fw-semibold">Lokasi penyimpanan</label>
+              <input type="text" name="storage_location" class="form-control" placeholder="Contoh: Pos Induk · Loker A2">
+            </div>
+            <div class="col-12">
+              <label class="form-label small fw-semibold">Deskripsi barang *</label>
+              <textarea name="description" rows="2" class="form-control" required></textarea>
+            </div>
+            <div class="col-12">
+              <label class="form-label small fw-semibold">Ciri khusus (privat petugas)</label>
+              <textarea name="private_details" rows="2" class="form-control"></textarea>
+            </div>
+            <div class="col-md-4">
+              <label class="form-label small fw-semibold">Foto Depan</label>
+              <input type="file" name="photo_front" class="form-control form-control-sm" accept=".jpg,.jpeg,.png,.webp">
+            </div>
+            <div class="col-md-4">
+              <label class="form-label small fw-semibold">Foto Belakang</label>
+              <input type="file" name="photo_back" class="form-control form-control-sm" accept=".jpg,.jpeg,.png,.webp">
+            </div>
+            <div class="col-md-4">
+              <label class="form-label small fw-semibold">Foto Samping</label>
+              <input type="file" name="photo_side" class="form-control form-control-sm" accept=".jpg,.jpeg,.png,.webp">
+            </div>
+            <div class="col-12">
+              <div class="form-check">
+                <input class="form-check-input" type="checkbox" name="publish_now" id="publishNowCheck" checked>
+                <label class="form-check-label small" for="publishNowCheck">Langsung publikasikan ke katalog mahasiswa</label>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer border-0 pt-0">
+          <button type="button" class="btn btn-campus-secondary btn-sm" data-bs-dismiss="modal">Batal</button>
+          <button type="submit" class="btn btn-campus-primary btn-sm">Simpan Penemuan</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<?php require __DIR__ . '/../includes/footer_admin.php'; ?>

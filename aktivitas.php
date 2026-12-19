@@ -1,0 +1,127 @@
+<?php
+require_once __DIR__ . '/config/app.php';
+$user = requireLogin();
+$pdo = getDbConnection();
+
+$myReportsStmt = $pdo->prepare("
+    SELECT r.*, c.category_name
+    FROM reports r
+    JOIN categories c ON c.category_id = r.category_id
+    WHERE r.user_id = ?
+    ORDER BY r.created_at DESC
+");
+$myReportsStmt->execute([$user['user_id']]);
+$myReports = $myReportsStmt->fetchAll();
+
+$myClaimsStmt = $pdo->prepare("
+    SELECT cl.*, r.item_name, r.public_code, r.location
+    FROM claims cl
+    JOIN reports r ON r.report_id = cl.report_id
+    WHERE cl.user_id = ?
+    ORDER BY cl.created_at DESC
+");
+$myClaimsStmt->execute([$user['user_id']]);
+$myClaims = $myClaimsStmt->fetchAll();
+
+$pageTitle = 'Aktivitas Saya';
+require __DIR__ . '/includes/header_student.php';
+?>
+
+<section class="container mt-4">
+  <div class="hero-banner-compact p-4 p-md-5 mb-4 animate-fade-up">
+    <div class="small fw-semibold opacity-75 mb-1">RIWAYAT PENGGUNA</div>
+    <h1 class="font-serif-display h2 mb-1">Aktivitas saya</h1>
+    <p class="mb-0 opacity-90 small">Pantau status laporan kehilangan dan pengajuan klaim Anda secara langsung.</p>
+  </div>
+
+  <!-- Laporan Kehilangan Saya -->
+  <div class="campus-card p-4 mb-4 animate-fade-up">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+      <h2 class="font-serif-display h4 mb-0" style="color: var(--warna-ink);">Laporan Saya</h2>
+      <a href="<?= e(url('lapor-hilang.php')) ?>" class="btn btn-campus-primary btn-sm">+ Lapor Kehilangan</a>
+    </div>
+
+    <?php if (empty($myReports)): ?>
+      <p class="text-muted small mb-0">Anda belum memiliki laporan kehilangan atau penemuan.</p>
+    <?php else: ?>
+      <div class="table-responsive">
+        <table class="table align-middle mb-0">
+          <thead class="table-light small text-muted">
+            <tr>
+              <th>Kode</th>
+              <th>Nama Barang</th>
+              <th>Jenis</th>
+              <th>Lokasi</th>
+              <th>Tanggal</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            <?php foreach ($myReports as $r): ?>
+              <tr>
+                <td class="fw-semibold"><?= e($r['public_code'] ?? '-') ?></td>
+                <td>
+                  <div class="fw-semibold" style="color: var(--warna-ink);"><?= e($r['item_name']) ?></div>
+                  <div class="small text-muted"><?= e($r['category_name']) ?></div>
+                </td>
+                <td><?= $r['report_type'] === 'lost' ? 'Hilang' : 'Ditemukan' ?></td>
+                <td><?= e($r['location']) ?></td>
+                <td><?= e(formatTanggal($r['report_date'])) ?></td>
+                <td><?= renderStatusBadge($r['status']) ?></td>
+              </tr>
+            <?php endforeach; ?>
+          </tbody>
+        </table>
+      </div>
+    <?php endif; ?>
+  </div>
+
+  <!-- Pengajuan Klaim Saya -->
+  <div class="campus-card p-4 animate-fade-up">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+      <h2 class="font-serif-display h4 mb-0" style="color: var(--warna-ink);">Pengajuan Klaim Saya</h2>
+      <a href="<?= e(url('jadwal-pengambilan.php')) ?>" class="btn btn-campus-secondary btn-sm">Lihat Jadwal Pengambilan</a>
+    </div>
+
+    <?php if (empty($myClaims)): ?>
+      <p class="text-muted small mb-0">Belum ada pengajuan klaim.</p>
+    <?php else: ?>
+      <div class="table-responsive">
+        <table class="table align-middle mb-0">
+          <thead class="table-light small text-muted">
+            <tr>
+              <th>Barang</th>
+              <th>Lokasi Temuan</th>
+              <th>Tanggal Klaim</th>
+              <th>Jadwal Pengambilan</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            <?php foreach ($myClaims as $cl): ?>
+              <tr>
+                <td>
+                  <div class="fw-semibold" style="color: var(--warna-ink);"><?= e($cl['item_name']) ?></div>
+                  <div class="small text-muted"><?= e($cl['public_code']) ?></div>
+                </td>
+                <td><?= e($cl['location']) ?></td>
+                <td><?= e(formatTanggal($cl['created_at'])) ?></td>
+                <td>
+                  <?php if ($cl['pickup_at']): ?>
+                    <div class="small fw-semibold"><?= e(formatTanggal($cl['pickup_at'])) ?></div>
+                    <div class="small text-muted"><?= e($cl['pickup_location'] ?? 'Pos Induk') ?></div>
+                  <?php else: ?>
+                    <span class="small text-muted">Menunggu persetujuan</span>
+                  <?php endif; ?>
+                </td>
+                <td><?= renderStatusBadge($cl['claim_status']) ?></td>
+              </tr>
+            <?php endforeach; ?>
+          </tbody>
+        </table>
+      </div>
+    <?php endif; ?>
+  </div>
+</section>
+
+<?php require __DIR__ . '/includes/footer_student.php'; ?>

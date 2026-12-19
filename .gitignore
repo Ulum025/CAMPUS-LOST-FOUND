@@ -1,0 +1,13 @@
+# Backup database lokal (jangan dipush ke repo publik)
+database/backup_*.sql
+
+# File upload pengguna lokal
+assets/uploads/*
+!assets/uploads/.gitkeep
+
+# File sistem & editor
+.DS_Store
+Thumbs.db
+*.log
+.vscode/
+.idea/
