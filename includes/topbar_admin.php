@@ -16,11 +16,17 @@ $flash = getFlash();
 </head>
 <body>
 <div class="admin-shell">
+  <div id="adminSidebarBackdrop" class="admin-sidebar-backdrop"></div>
   <?php require __DIR__ . '/sidebar_admin.php'; ?>
   <div class="admin-main">
-    <header class="admin-topbar">
-      <div class="small text-muted">
-        Ruang petugas &rsaquo; <strong style="color: var(--warna-ink);"><?= e($pageTitle ?? 'Dasbor') ?></strong>
+    <header class="admin-topbar gap-2">
+      <div class="d-flex align-items-center gap-2">
+        <button id="mobileSidebarBtn" type="button" class="btn btn-light btn-sm border d-lg-none" aria-label="Buka menu">
+          <i class="bi bi-list fs-5"></i>
+        </button>
+        <div class="small text-muted">
+          <span class="d-none d-sm-inline">Ruang petugas &rsaquo; </span><strong style="color: var(--warna-ink);"><?= e($pageTitle ?? 'Dasbor') ?></strong>
+        </div>
       </div>
       <div class="d-flex align-items-center gap-3">
         <a href="<?= e(url('admin/notifikasi.php')) ?>" class="btn btn-light position-relative rounded-circle p-2 border">
@@ -37,7 +43,7 @@ $flash = getFlash();
       </div>
     </header>
 
-    <main class="p-4 flex-grow-1">
+    <main class="p-3 p-md-4 flex-grow-1">
       <?php if ($flash): ?>
         <div class="alert alert-<?= e($flash['type']) ?> alert-dismissible fade show alert-auto-dismiss shadow-sm rounded-3 mb-4" role="alert">
           <?= e($flash['message']) ?>

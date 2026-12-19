@@ -1,23 +1,44 @@
 document.addEventListener('DOMContentLoaded', () => {
-  // 1. Admin Sidebar Toggle (Mode Penuh <-> Ringkas)
+  // 1. Admin Sidebar Toggle (Mode Penuh <-> Ringkas + Mobile Drawer)
   const sidebar = document.getElementById('adminSidebar');
   const toggleBtn = document.getElementById('sidebarToggleBtn');
   const toggleLabel = document.getElementById('sidebarToggleLabel');
+  const mobileBtn = document.getElementById('mobileSidebarBtn');
+  const backdrop = document.getElementById('adminSidebarBackdrop');
 
   if (sidebar && toggleBtn) {
     const saved = localStorage.getItem('clf_sidebar_collapsed') === '1';
-    if (saved) {
+    if (saved && window.innerWidth >= 992) {
       sidebar.classList.add('collapsed');
       if (toggleLabel) toggleLabel.textContent = 'Perluas';
     }
 
     toggleBtn.addEventListener('click', () => {
+      if (window.innerWidth < 992) {
+        sidebar.classList.remove('mobile-open');
+        if (backdrop) backdrop.classList.remove('show');
+        return;
+      }
       sidebar.classList.toggle('collapsed');
       const isCollapsed = sidebar.classList.contains('collapsed');
       localStorage.setItem('clf_sidebar_collapsed', isCollapsed ? '1' : '0');
       if (toggleLabel) {
         toggleLabel.textContent = isCollapsed ? 'Perluas' : 'Ciutkan menu';
       }
+    });
+  }
+
+  if (sidebar && mobileBtn) {
+    mobileBtn.addEventListener('click', () => {
+      sidebar.classList.toggle('mobile-open');
+      if (backdrop) backdrop.classList.toggle('show', sidebar.classList.contains('mobile-open'));
+    });
+  }
+
+  if (sidebar && backdrop) {
+    backdrop.addEventListener('click', () => {
+      sidebar.classList.remove('mobile-open');
+      backdrop.classList.remove('show');
     });
   }
 
