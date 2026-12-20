@@ -39,7 +39,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if ($adm) {
                 logAdminActivity($pdo, (int) $adm['admin_id'], 'LOGIN_BLOCKED', "Percobaan login ditolak karena akun/IP sedang terkunci ($email).", 'admin', (int) $adm['admin_id']);
             }
-            $error = 'Terlalu banyak percobaan login gagal. Silakan coba lagi dalam 15 menit.';
+            $error = 'Terlalu banyak percobaan login gagal. Silakan coba lagi dalam 15 detik.';
         } else {
             $loginHandled = false;
 
@@ -134,7 +134,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 }
 
                 $error = $lockUntil !== null
-                    ? 'Terlalu banyak percobaan login gagal. Silakan coba lagi dalam 15 menit.'
+                    ? 'Terlalu banyak percobaan login gagal. Silakan coba lagi dalam 15 detik.'
                     : 'Email atau kata sandi tidak sesuai.';
             }
         }
@@ -195,9 +195,7 @@ require __DIR__ . '/includes/header_student.php';
                 <input class="form-check-input" type="checkbox" id="rememberMe">
                 <label class="form-check-label text-muted" for="rememberMe">Ingat saya</label>
               </div>
-              <button type="button" id="demoAutofillBtn" class="btn btn-campus-mist btn-sm py-1 px-2" style="font-size: 12px;">
-                <i class="bi bi-magic me-1"></i> Isi otomatis
-              </button>
+              <a href="<?= e(url('panduan.php')) ?>" class="text-decoration-none text-muted">Butuh bantuan?</a>
             </div>
 
             <button type="submit" class="btn btn-campus-primary w-100 py-2 mb-3">
@@ -221,9 +219,6 @@ require __DIR__ . '/includes/header_student.php';
                     <i class="bi bi-shield-lock me-1"></i> Admin
                   </button>
                 </div>
-              </div>
-              <div class="mt-2 small text-muted text-center" style="font-size: 11.5px;">
-                Demo: <code>mahasiswa@ums.ac.id</code> / <code>MhsUms#2026!</code> · <code>admin@ums.ac.id</code> / <code>AdminUms#2026!</code>
               </div>
             </div>
           </form>

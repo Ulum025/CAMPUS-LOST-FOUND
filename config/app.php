@@ -6,9 +6,9 @@ declare(strict_types=1);
 ini_set('display_errors', '0');
 ini_set('log_errors', '1');
 
-define('SESSION_IDLE_TIMEOUT', 900); // 15 menit (900 detik)
+define('SESSION_IDLE_TIMEOUT', 900); // Batas tidak aktif sesi 15 menit (900 detik)
 define('LOGIN_MAX_ATTEMPTS', 5);
-define('LOGIN_LOCKOUT_SECONDS', 900); // 15 menit
+define('LOGIN_LOCKOUT_SECONDS', 15); // Kunci sementara 15 detik jika gagal 5 kali
 
 if (session_status() === PHP_SESSION_NONE) {
     $isHttps = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
@@ -144,13 +144,91 @@ function hashSecurePassword(string $password): string
 
 function isStrongAdminPassword(string $password): bool
 {
-    if (strlen($password) < 12) {
+    $len = strlen($password);
+    if ($len < 8 || $len > 12) {
         return false;
     }
     return preg_match('/[A-Z]/', $password) === 1
         && preg_match('/[a-z]/', $password) === 1
         && preg_match('/[0-9]/', $password) === 1
         && preg_match('/[^A-Za-z0-9]/', $password) === 1;
+}
+
+/**
+ * Daftar lokasi kampus dan gedung di UMS untuk dropdown bertingkat.
+ */
+function getCampusLocations(): array
+{
+    return [
+        'Kampus 1 (Pabelan)' => [
+            'Bookstore',
+            'Gd. Menwa/Lab KESMASY',
+            'Gd.Satpam',
+            'Gedung A (FAI-FIK)',
+            'Gedung A. LAB TERPADU FAI',
+            'Gedung B (FKIP + Microteaching)',
+            'Gedung C (FKIP)',
+            'Gedung CC (FKIP)',
+            'Gedung D (FIK)',
+            'Gedung E (FKIP)',
+            'Gedung FIK/Eks BPD',
+            'Gedung I (FH-FG-LBIPU)',
+            'Gedung K (FFAR + OSCEE)',
+            'Gedung M (FIK + Masjid Fadlurahman)',
+            'Gedung Mahad Abu Bakar',
+            'Gedung MUP',
+            'Gedung O (Auditorium)',
+            'Gedung P (Loket Mahasiswa)',
+            'Gedung POR',
+            'Gedung Q',
+            'Gedung S (Islamic Center)',
+            'Gedung T (Griya Mahasiswa)',
+            'PPG',
+            'Toko Koperasi',
+        ],
+        'Kampus 2 (Pabelan)' => [
+            'Gedung F (FT)',
+            'Gedung G (FEB)',
+            'Gedung GG',
+            'Gedung H (FT)',
+            'Gedung J (FT-FKI)',
+            'Gedung L (FPSI-PASCA+PROFESI)',
+            'Gedung N (Perpustakaan)',
+            'Gedung R (GOR)',
+            'Gedung Siti Walidah',
+            'Gedung W (LPPIK & Masjid Sudalmiyah Rais)',
+            'Pos Satpam',
+        ],
+        'Kampus 4 (FKU/Rusunawa)' => [
+            'Gedung Biru',
+            'Gedung FK',
+            'Gedung Hijau',
+            'Gedung Kuning',
+            'Gedung Rusunawa I (Putri)',
+            'Gedung Rusunawa II (Putra)',
+            'Masjid KH. Mas Mansyur',
+        ],
+    ];
+}
+
+/**
+ * Gabungkan pilihan kampus, gedung, dan detail alamat menjadi satu teks lokasi.
+ */
+function buildLocationString(string $campus, string $building, string $detail = ''): string
+{
+    $campus = trim($campus);
+    $building = trim($building);
+    $detail = trim($detail);
+
+    if ($campus === '' && $building === '') {
+        return $detail;
+    }
+
+    $base = $campus !== '' && $building !== ''
+        ? "$campus - $building"
+        : ($campus !== '' ? $campus : $building);
+
+    return $detail !== '' ? "$base | $detail" : $base;
 }
 
 function logAdminActivity(
@@ -192,6 +270,22 @@ function verifyAdminReauth(PDO $pdo, int $adminId, string $password): bool
         return false;
     }
     return password_verify($password, $row['password_hash']);
+}
+
+function requireAdminReauthOrRedirect(
+    PDO $pdo,
+    array $admin,
+    string $redirectPath,
+    string $contextDesc,
+    ?string $targetType = null,
+    ?int $targetId = null
+): void {
+    $reauthPw = $_POST['confirm_admin_password'] ?? '';
+    if (!verifyAdminReauth($pdo, (int) $admin['admin_id'], $reauthPw)) {
+        setFlash('danger', 'Verifikasi ulang password administrator gagal. Tindakan dibatalkan.');
+        logAdminActivity($pdo, (int) $admin['admin_id'], 'REAUTH_FAILED', $contextDesc, $targetType, $targetId);
+        redirect($redirectPath);
+    }
 }
 
 function requireLogin(): array
@@ -264,6 +358,18 @@ function getFlash(): ?array
     $flash = $_SESSION['flash'];
     unset($_SESSION['flash']);
     return $flash;
+}
+
+function renderFlashAlert(?array $flash, string $wrapperClass = ''): void
+{
+    if (!$flash) {
+        return;
+    }
+    $cls = $wrapperClass !== '' ? ' ' . $wrapperClass : '';
+    echo '<div class="alert alert-' . e($flash['type']) . ' alert-dismissible fade show alert-auto-dismiss shadow-sm rounded-3' . $cls . '" role="alert">';
+    echo e($flash['message']);
+    echo '<button type="button" class="btn-close" data-bs-dismiss="alert"></button>';
+    echo '</div>';
 }
 
 function formatTanggal(?string $dateStr): string

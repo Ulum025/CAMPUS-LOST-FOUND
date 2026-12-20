@@ -14,7 +14,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!verifyAdminReauth($pdo, (int) $admin['admin_id'], $currentPw)) {
         $error = 'Password saat ini tidak sesuai.';
     } elseif (!isStrongAdminPassword($newPw)) {
-        $error = 'Password baru wajib minimal 12 karakter dan mengandung huruf besar, huruf kecil, angka, serta simbol.';
+        $error = 'Password baru wajib 8-12 karakter dan mengandung huruf besar, huruf kecil, angka, serta simbol.';
     } elseif ($newPw !== $confirmPw) {
         $error = 'Konfirmasi password baru tidak cocok.';
     } elseif ($currentPw === $newPw) {
@@ -41,7 +41,7 @@ require __DIR__ . '/../includes/topbar_admin.php';
       <div class="mb-3">
         <span class="badge text-bg-warning mb-2"><i class="bi bi-shield-lock me-1"></i> Keamanan Akun</span>
         <h1 class="font-serif-display h3 mb-1" style="color: var(--warna-ink);">Ganti Password Administrator</h1>
-        <p class="small text-muted mb-0">Gunakan minimal 12 karakter dengan kombinasi huruf besar, huruf kecil, angka, dan simbol.</p>
+        <p class="small text-muted mb-0">Gunakan 8-12 karakter dengan kombinasi huruf besar, huruf kecil, angka, dan simbol.</p>
       </div>
 
       <?php if ($error !== ''): ?>
@@ -56,11 +56,11 @@ require __DIR__ . '/../includes/topbar_admin.php';
         </div>
         <div class="mb-3">
           <label class="form-label small fw-semibold">Password baru *</label>
-          <input type="password" name="new_password" class="form-control" minlength="12" placeholder="Min. 12 karakter (A-Z, a-z, 0-9, simbol)" required>
+          <input type="password" name="new_password" class="form-control" minlength="8" maxlength="12" placeholder="8-12 karakter (A-Z, a-z, 0-9, simbol)" required>
         </div>
         <div class="mb-4">
           <label class="form-label small fw-semibold">Konfirmasi password baru *</label>
-          <input type="password" name="confirm_password" class="form-control" minlength="12" required>
+          <input type="password" name="confirm_password" class="form-control" minlength="8" maxlength="12" required>
         </div>
         <div class="d-flex justify-content-end gap-2">
           <?php if ((int) ($admin['must_change_password'] ?? 0) === 0): ?>

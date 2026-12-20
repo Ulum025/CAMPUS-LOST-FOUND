@@ -9,7 +9,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if ($act === 'create') {
         $itemName = trim($_POST['item_name'] ?? '');
         $catId = (int) ($_POST['category_id'] ?? 1);
-        $loc = trim($_POST['location'] ?? '');
+        $campus = trim($_POST['campus'] ?? '');
+        $building = trim($_POST['building'] ?? '');
+        $locationDetail = trim($_POST['location_detail'] ?? '');
+        $loc = $campus !== '' ? buildLocationString($campus, $building, $locationDetail) : trim($_POST['location'] ?? '');
         $storage = trim($_POST['storage_location'] ?? 'Pos Induk');
         $desc = trim($_POST['description'] ?? '');
         $code = generatePublicCode($pdo, 'found');
@@ -36,12 +39,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         setFlash('success', "Data barang #$rid berhasil diperbarui.");
     } elseif ($act === 'delete') {
         $rid = (int) ($_POST['report_id'] ?? 0);
-        $reauthPw = $_POST['confirm_admin_password'] ?? '';
-        if (!verifyAdminReauth($pdo, (int) $admin['admin_id'], $reauthPw)) {
-            setFlash('danger', 'Verifikasi ulang password admin gagal. Penghapusan dibatalkan.');
-            logAdminActivity($pdo, (int) $admin['admin_id'], 'REAUTH_FAILED', "Gagal verifikasi ulang saat mencoba menghapus inventaris #$rid.", 'report', $rid);
-            redirect('admin/inventaris.php');
-        }
+        requireAdminReauthOrRedirect($pdo, $admin, 'admin/inventaris.php', "Gagal verifikasi ulang saat mencoba menghapus inventaris #$rid.", 'report', $rid);
         $pdo->prepare('DELETE FROM reports WHERE report_id = ?')->execute([$rid]);
         logAdminActivity($pdo, (int) $admin['admin_id'], 'DELETE_INVENTORY', "Menghapus barang inventaris #$rid.", 'report', $rid);
         setFlash('success', "Barang inventaris #$rid berhasil dihapus.");
@@ -229,14 +227,18 @@ require __DIR__ . '/../includes/topbar_admin.php';
             </select>
           </div>
           <div class="row g-2 mb-2">
-            <div class="col-6">
-              <label class="form-label small fw-semibold">Lokasi ditemukan *</label>
-              <input type="text" name="location" class="form-control" required>
-            </div>
-            <div class="col-6">
-              <label class="form-label small fw-semibold">Lokasi penyimpanan</label>
-              <input type="text" name="storage_location" class="form-control" value="Pos Induk">
-            </div>
+            <?php
+            $locCampus = '';
+            $locBuilding = '';
+            $locDetail = '';
+            $locColClass = 'col-6';
+            $locCompact = true;
+            require __DIR__ . '/../includes/location_fields.php';
+            ?>
+          </div>
+          <div class="mb-2">
+            <label class="form-label small fw-semibold">Lokasi penyimpanan</label>
+            <input type="text" name="storage_location" class="form-control form-control-sm" value="Pos Induk">
           </div>
           <div>
             <label class="form-label small fw-semibold">Deskripsi *</label>

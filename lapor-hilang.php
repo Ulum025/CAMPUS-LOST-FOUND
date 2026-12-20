@@ -10,13 +10,16 @@ $submittedReport = null;
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $itemName = trim($_POST['item_name'] ?? '');
     $categoryId = (int) ($_POST['category_id'] ?? 0);
-    $location = trim($_POST['location'] ?? '');
+    $campus = trim($_POST['campus'] ?? '');
+    $building = trim($_POST['building'] ?? '');
+    $locationDetail = trim($_POST['location_detail'] ?? '');
+    $location = buildLocationString($campus, $building, $locationDetail);
     $reportDate = trim($_POST['report_date'] ?? '');
     $description = trim($_POST['description'] ?? '');
     $privateDetails = trim($_POST['private_details'] ?? '');
 
-    if ($itemName === '' || $categoryId <= 0 || $location === '' || $reportDate === '' || $description === '') {
-        $error = 'Mohon lengkapi semua kolom wajib pada formulir laporan kehilangan.';
+    if ($itemName === '' || $categoryId <= 0 || $campus === '' || $building === '' || $locationDetail === '' || $reportDate === '' || $description === '') {
+        $error = 'Mohon lengkapi semua kolom wajib termasuk pilihan Kampus, Gedung, dan detail lokasi.';
     } else {
         $publicCode = generatePublicCode($pdo, 'lost');
         $dateTime = date('Y-m-d H:i:s', strtotime($reportDate));
@@ -117,10 +120,14 @@ require __DIR__ . '/includes/header_student.php';
                   <?php endforeach; ?>
                 </select>
               </div>
-              <div class="col-md-6">
-                <label class="form-label small fw-semibold">Lokasi terakhir terlihat *</label>
-                <input type="text" name="location" class="form-control" placeholder="Contoh: Lab Komputer B / Kantin Pusat" value="<?= e($_POST['location'] ?? '') ?>" required>
-              </div>
+              <?php
+              $locCampus = $_POST['campus'] ?? '';
+              $locBuilding = $_POST['building'] ?? '';
+              $locDetail = $_POST['location_detail'] ?? '';
+              $locColClass = 'col-md-6';
+              $locCompact = false;
+              require __DIR__ . '/includes/location_fields.php';
+              ?>
               <div class="col-md-6">
                 <label class="form-label small fw-semibold">Tanggal &amp; perkiraan waktu hilang *</label>
                 <input type="datetime-local" name="report_date" class="form-control" value="<?= e($_POST['report_date'] ?? date('Y-m-d\TH:i')) ?>" required>

@@ -6,13 +6,7 @@ $pdo = getDbConnection();
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     verifyCsrfOrFail();
     $act = $_POST['admin_action'] ?? '';
-    $reauthPw = $_POST['confirm_admin_password'] ?? '';
-
-    if (!verifyAdminReauth($pdo, (int) $admin['admin_id'], $reauthPw)) {
-        setFlash('danger', 'Verifikasi ulang password administrator gagal. Perubahan dibatalkan.');
-        logAdminActivity($pdo, (int) $admin['admin_id'], 'REAUTH_FAILED', "Gagal verifikasi ulang password saat mencoba aksi: $act", 'admin', null);
-        redirect('admin/manajemen-admin.php');
-    }
+    requireAdminReauthOrRedirect($pdo, $admin, 'admin/manajemen-admin.php', "Gagal verifikasi ulang password saat mencoba aksi: $act", 'admin');
 
     if ($act === 'create') {
         $name = trim($_POST['name'] ?? '');
@@ -24,7 +18,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if ($name === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
             setFlash('danger', 'Nama dan email valid wajib diisi.');
         } elseif (!isStrongAdminPassword($password)) {
-            setFlash('danger', 'Password awal wajib minimal 12 karakter dan memiliki huruf besar, huruf kecil, angka, serta simbol.');
+            setFlash('danger', 'Password awal wajib 8-12 karakter dan memiliki huruf besar, huruf kecil, angka, serta simbol.');
         } else {
             $cekAdm = $pdo->prepare('SELECT admin_id FROM admins WHERE email = ? LIMIT 1');
             $cekAdm->execute([$email]);
@@ -111,7 +105,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $targetId = (int) ($_POST['target_admin_id'] ?? 0);
         $newPw = $_POST['new_password'] ?? '';
         if (!isStrongAdminPassword($newPw)) {
-            setFlash('danger', 'Password reset wajib minimal 12 karakter (huruf besar, huruf kecil, angka, dan simbol).');
+            setFlash('danger', 'Password reset wajib 8-12 karakter (huruf besar, huruf kecil, angka, dan simbol).');
         } else {
             $targetStmt = $pdo->prepare('SELECT admin_id, name FROM admins WHERE admin_id = ? LIMIT 1');
             $targetStmt->execute([$targetId]);
@@ -257,7 +251,7 @@ require __DIR__ . '/../includes/topbar_admin.php';
                     <p class="small text-muted">Password lama tidak ditampilkan. Admin target wajib mengganti password setelah login.</p>
                     <div class="mb-3">
                       <label class="form-label small fw-semibold">Password baru *</label>
-                      <input type="password" name="new_password" class="form-control" minlength="12" placeholder="Min. 12 karakter (A-Z, a-z, 0-9, simbol)" required>
+                      <input type="password" name="new_password" class="form-control" minlength="8" maxlength="12" placeholder="8-12 karakter (A-Z, a-z, 0-9, simbol)" required>
                     </div>
                     <div class="p-3 rounded-3 bg-light border">
                       <label class="form-label small fw-bold text-danger mb-1"><i class="bi bi-key me-1"></i>Verifikasi Ulang Password Anda *</label>
@@ -351,7 +345,7 @@ require __DIR__ . '/../includes/topbar_admin.php';
           </div>
           <div class="mb-3">
             <label class="form-label small fw-semibold">Password awal *</label>
-            <input type="password" name="password" class="form-control" minlength="12" placeholder="Min. 12 karakter (A-Z, a-z, 0-9, simbol)" required>
+            <input type="password" name="password" class="form-control" minlength="8" maxlength="12" placeholder="8-12 karakter (A-Z, a-z, 0-9, simbol)" required>
           </div>
           <div class="p-3 rounded-3 bg-light border">
             <label class="form-label small fw-bold text-danger mb-1"><i class="bi bi-key me-1"></i>Verifikasi Ulang Password Anda *</label>

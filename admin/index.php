@@ -3,7 +3,7 @@ require_once __DIR__ . '/../config/app.php';
 requireAdmin();
 $pdo = getDbConnection();
 
-// KPI counts langsung dari MySQL
+// Hitung ringkasan statistik langsung dari database
 $kpiLost = (int) $pdo->query("SELECT COUNT(*) FROM reports WHERE report_type = 'lost'")->fetchColumn();
 $kpiFound = (int) $pdo->query("SELECT COUNT(*) FROM reports WHERE report_type = 'found'")->fetchColumn();
 $kpiPending = (int) $pdo->query("SELECT COUNT(*) FROM reports WHERE status = 'pending'")->fetchColumn();
@@ -23,7 +23,7 @@ $catRows = $pdo->query("
     ORDER BY total DESC, c.category_id ASC
 ")->fetchAll();
 
-// Top 5 item terbaru/terbanyak
+// Lima barang yang paling sering dilaporkan
 $topItems = $pdo->query("
     SELECT item_name, COUNT(*) AS cnt
     FROM reports

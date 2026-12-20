@@ -52,7 +52,7 @@ canvas {
   font-size: clamp(1.9rem, 4vw, 3.1rem);
 }
 
-/* ===== Animations (Figma Prototype Smart Animate) ===== */
+/* Animasi transisi tampilan dan modal */
 @keyframes fadeSlideUp {
   from {
     opacity: 0;
@@ -88,7 +88,7 @@ canvas {
   animation: modalPopIn 0.26s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
-/* ===== Buttons ===== */
+/* Tombol utama dan sekunder */
 .btn-campus-primary {
   background-color: var(--warna-action);
   border: 1px solid var(--warna-action);
@@ -151,7 +151,7 @@ canvas {
   color: #fff;
 }
 
-/* ===== Status Badges ===== */
+/* Label status laporan dan klaim */
 .badge-status {
   display: inline-flex;
   align-items: center;
@@ -193,7 +193,7 @@ canvas {
   color: #4e617a;
 }
 
-/* ===== Student Navbar ===== */
+/* Navigasi atas portal mahasiswa */
 .student-navbar {
   background-color: rgba(255, 255, 255, 0.96);
   backdrop-filter: blur(8px);
@@ -235,7 +235,7 @@ canvas {
   animation: pulseDot 2s infinite;
 }
 
-/* ===== Student Hero ===== */
+/* Banner utama halaman beranda */
 .hero-banner {
   background: linear-gradient(135deg, #4071bd 0%, #31598f 100%);
   color: #fff;
@@ -263,7 +263,7 @@ canvas {
   pointer-events: none;
 }
 
-/* ===== Cards ===== */
+/* Kartu barang dan ringkasan */
 .campus-card {
   background-color: var(--warna-paper);
   border: 1px solid #e3ebf5;
@@ -311,7 +311,7 @@ canvas {
   font-size: 14px;
 }
 
-/* ===== Step & Timeline ===== */
+/* Alur langkah layanan */
 .flow-strip {
   background-color: var(--warna-cream);
   border: 1px solid #f0e6c2;
@@ -331,7 +331,7 @@ canvas {
   justify-content: center;
 }
 
-/* ===== Login Split Screen ===== */
+/* Halaman masuk dan daftar */
 .login-stage {
   background: linear-gradient(135deg, #4071bd 0%, #31598f 100%);
   min-height: calc(100vh - 69px);
@@ -376,7 +376,7 @@ canvas {
   color: var(--warna-ink);
 }
 
-/* ===== Admin Shell & Sidebar (Penuh <-> Ringkas Animation) ===== */
+/* Tata letak dan sidebar halaman admin */
 .admin-shell {
   display: flex;
   min-height: 100vh;
@@ -495,7 +495,7 @@ canvas {
   margin: 0 18px;
 }
 
-/* ===== Gallery Crossfade ===== */
+/* Transisi perpindahan foto galeri */
 .gallery-stage-img {
   transition: opacity 0.22s ease, transform 0.28s ease;
 }
@@ -505,7 +505,7 @@ canvas {
   transform: scale(0.98);
 }
 
-/* ===== Footer ===== */
+/* Bagian kaki halaman mahasiswa */
 .student-footer {
   background-color: #fff;
   border-top: 1px solid #e3ebf5;

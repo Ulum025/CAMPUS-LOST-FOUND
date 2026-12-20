@@ -89,9 +89,6 @@ $flash = getFlash();
 
 <?php if ($flash): ?>
   <div class="container mt-3">
-    <div class="alert alert-<?= e($flash['type']) ?> alert-dismissible fade show alert-auto-dismiss shadow-sm rounded-3" role="alert">
-      <?= e($flash['message']) ?>
-      <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-    </div>
+    <?php renderFlashAlert($flash); ?>
   </div>
 <?php endif; ?>

@@ -27,12 +27,12 @@ function getDbConnection(): PDO
         $username = getenv('DB_USER') ?: 'root';
         $password = getenv('DB_PASS') !== false ? getenv('DB_PASS') : '';
     } else {
-        // Konfigurasi Hosting (InfinityFree) - isi sesuai panel InfinityFree Anda
-        $host = getenv('DB_HOST') ?: 'sqlXXX.infinityfree.com';
+        // Konfigurasi Hosting (InfinityFree) - isi password MySQL InfinityFree Anda sebelum upload
+        $host = getenv('DB_HOST') ?: 'sql211.infinityfree.com';
         $port = getenv('DB_PORT') ?: '3306';
-        $dbname = getenv('DB_NAME') ?: 'if0_XXXXXXXX_campus_lost_found';
-        $username = getenv('DB_USER') ?: 'if0_XXXXXXXX';
-        $password = getenv('DB_PASS') !== false ? getenv('DB_PASS') : 'ISI_PASSWORD_HOSTING_ANDA';
+        $dbname = getenv('DB_NAME') ?: 'if0_43732945_campus_lost_found';
+        $username = getenv('DB_USER') ?: 'if0_43732945';
+        $password = getenv('DB_PASS') !== false ? getenv('DB_PASS') : 'ISI_PASSWORD_MYSQL_INFINITYFREE_ANDA';
     }
 
     $dsn = sprintf(

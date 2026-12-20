@@ -3,7 +3,7 @@ require_once __DIR__ . '/../config/app.php';
 $admin = requireAdmin();
 $pdo = getDbConnection();
 
-// Audit log bersifat read-only (tidak boleh diubah atau dihapus melalui dashboard)
+// Catatan audit hanya bisa dibaca, tidak dapat diubah atau dihapus dari dashboard
 $actionFilter = trim($_GET['action'] ?? '');
 $sql = "
     SELECT l.*, a.name AS admin_name, a.email AS admin_email

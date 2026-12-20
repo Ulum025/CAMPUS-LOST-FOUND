@@ -1,5 +1,5 @@
 document.addEventListener('DOMContentLoaded', () => {
-  // 1. Admin Sidebar Toggle (Mode Penuh <-> Ringkas + Mobile Drawer)
+  // Pengaturan buka-tutup sidebar admin (desktop dan drawer HP)
   const sidebar = document.getElementById('adminSidebar');
   const toggleBtn = document.getElementById('sidebarToggleBtn');
   const toggleLabel = document.getElementById('sidebarToggleLabel');
@@ -42,12 +42,9 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
-  // 2. Login Role Toggle + Demo Autofill
+  // Pilihan peran pada halaman masuk
   const roleBtns = document.querySelectorAll('[data-role-choice]');
   const roleInput = document.getElementById('loginRoleInput');
-  const emailInput = document.getElementById('loginEmailInput');
-  const passInput = document.getElementById('loginPasswordInput');
-  const demoFillBtn = document.getElementById('demoAutofillBtn');
 
   if (roleBtns.length && roleInput) {
     roleBtns.forEach((btn) => {
@@ -59,19 +56,7 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
-  if (demoFillBtn && emailInput && passInput && roleInput) {
-    demoFillBtn.addEventListener('click', () => {
-      if (roleInput.value === 'admin') {
-        emailInput.value = 'admin@ums.ac.id';
-        passInput.value = 'AdminUms#2026!';
-      } else {
-        emailInput.value = 'mahasiswa@ums.ac.id';
-        passInput.value = 'MhsUms#2026!';
-      }
-    });
-  }
-
-  // 3. Password visibility toggle
+  // Tombol tampilkan atau sembunyikan kata sandi
   document.querySelectorAll('[data-toggle-password]').forEach((btn) => {
     btn.addEventListener('click', () => {
       const target = document.getElementById(btn.dataset.togglePassword);
@@ -80,7 +65,7 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   });
 
-  // 4. Gallery 3-Angle Switcher with Smooth Crossfade
+  // Perpindahan foto galeri barang per sudut pandang
   const galleryImg = document.getElementById('galleryMainImg');
   const galleryCounter = document.getElementById('galleryCounter');
   const angleBtns = document.querySelectorAll('[data-gallery-angle]');
@@ -112,12 +97,60 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
-  // 5. Auto-dismiss flash alerts after 5s
+  // Tutup otomatis pesan notifikasi setelah 5 detik
   document.querySelectorAll('.alert-auto-dismiss').forEach((el) => {
     setTimeout(() => {
       el.style.transition = 'opacity 0.35s ease';
       el.style.opacity = '0';
       setTimeout(() => el.remove(), 360);
     }, 5000);
+  });
+
+  // Dropdown lokasi bertingkat: Kampus -> Gedung
+  const campusBuildings = {
+    'Kampus 1 (Pabelan)': [
+      'Bookstore', 'Gd. Menwa/Lab KESMASY', 'Gd.Satpam', 'Gedung A (FAI-FIK)',
+      'Gedung A. LAB TERPADU FAI', 'Gedung B (FKIP + Microteaching)', 'Gedung C (FKIP)',
+      'Gedung CC (FKIP)', 'Gedung D (FIK)', 'Gedung E (FKIP)', 'Gedung FIK/Eks BPD',
+      'Gedung I (FH-FG-LBIPU)', 'Gedung K (FFAR + OSCEE)', 'Gedung M (FIK + Masjid Fadlurahman)',
+      'Gedung Mahad Abu Bakar', 'Gedung MUP', 'Gedung O (Auditorium)', 'Gedung P (Loket Mahasiswa)',
+      'Gedung POR', 'Gedung Q', 'Gedung S (Islamic Center)', 'Gedung T (Griya Mahasiswa)',
+      'PPG', 'Toko Koperasi'
+    ],
+    'Kampus 2 (Pabelan)': [
+      'Gedung F (FT)', 'Gedung G (FEB)', 'Gedung GG', 'Gedung H (FT)', 'Gedung J (FT-FKI)',
+      'Gedung L (FPSI-PASCA+PROFESI)', 'Gedung N (Perpustakaan)', 'Gedung R (GOR)',
+      'Gedung Siti Walidah', 'Gedung W (LPPIK & Masjid Sudalmiyah Rais)', 'Pos Satpam'
+    ],
+    'Kampus 4 (FKU/Rusunawa)': [
+      'Gedung Biru', 'Gedung FK', 'Gedung Hijau', 'Gedung Kuning',
+      'Gedung Rusunawa I (Putri)', 'Gedung Rusunawa II (Putra)', 'Masjid KH. Mas Mansyur'
+    ]
+  };
+
+  document.querySelectorAll('[data-campus-select]').forEach((campusSelect) => {
+    const scope = campusSelect.closest('form') || document;
+    const buildingSelect = scope.querySelector('[data-building-select]');
+    if (!buildingSelect) return;
+
+    const populateBuildings = (campusName, preselect = '') => {
+      const list = campusBuildings[campusName] || [];
+      buildingSelect.innerHTML = '<option value="">Pilih Gedung</option>';
+      list.forEach((b) => {
+        const opt = document.createElement('option');
+        opt.value = b;
+        opt.textContent = b;
+        if (b === preselect) opt.selected = true;
+        buildingSelect.appendChild(opt);
+      });
+    };
+
+    if (campusSelect.value) {
+      populateBuildings(campusSelect.value, buildingSelect.dataset.selected || '');
+    }
+
+    campusSelect.addEventListener('change', () => {
+      populateBuildings(campusSelect.value, '');
+    });
   });
 });

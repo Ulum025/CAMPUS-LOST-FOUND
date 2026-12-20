@@ -10,13 +10,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['claim_id'], $_POST['d
     $notes = trim($_POST['notes'] ?? '');
     $pickupAt = trim($_POST['pickup_at'] ?? '');
     $pickupLoc = trim($_POST['pickup_location'] ?? 'Pos Induk Lost & Found (Gedung Rektorat)');
-    $reauthPw = $_POST['confirm_admin_password'] ?? '';
-
-    if (!verifyAdminReauth($pdo, (int) $admin['admin_id'], $reauthPw)) {
-        setFlash('danger', 'Verifikasi ulang password admin gagal. Keputusan klaim tidak disimpan.');
-        logAdminActivity($pdo, (int) $admin['admin_id'], 'REAUTH_FAILED', "Gagal verifikasi ulang saat memproses klaim #$cid.", 'claim', $cid);
-        redirect('admin/verifikasi-klaim.php');
-    }
+    requireAdminReauthOrRedirect($pdo, $admin, 'admin/verifikasi-klaim.php', "Gagal verifikasi ulang saat memproses klaim #$cid.", 'claim', $cid);
 
     $clStmt = $pdo->prepare('SELECT cl.*, r.item_name, r.public_code FROM claims cl JOIN reports r ON r.report_id = cl.report_id WHERE cl.claim_id = ? LIMIT 1');
     $clStmt->execute([$cid]);

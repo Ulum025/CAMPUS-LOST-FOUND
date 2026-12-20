@@ -8,7 +8,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['create_found'])) {
     verifyCsrfOrFail();
     $itemName = trim($_POST['item_name'] ?? '');
     $categoryId = (int) ($_POST['category_id'] ?? 0);
-    $location = trim($_POST['location'] ?? '');
+    $campus = trim($_POST['campus'] ?? '');
+    $building = trim($_POST['building'] ?? '');
+    $locationDetail = trim($_POST['location_detail'] ?? '');
+    $location = $campus !== '' ? buildLocationString($campus, $building, $locationDetail) : trim($_POST['location'] ?? '');
     $reportDate = trim($_POST['report_date'] ?? '');
     $finderName = trim($_POST['finder_name'] ?? '');
     $storageLoc = trim($_POST['storage_location'] ?? '');
@@ -185,10 +188,14 @@ require __DIR__ . '/../includes/topbar_admin.php';
                 <?php endforeach; ?>
               </select>
             </div>
-            <div class="col-md-6">
-              <label class="form-label small fw-semibold">Lokasi ditemukan *</label>
-              <input type="text" name="location" class="form-control" required>
-            </div>
+            <?php
+            $locCampus = '';
+            $locBuilding = '';
+            $locDetail = '';
+            $locColClass = 'col-md-6';
+            $locCompact = false;
+            require __DIR__ . '/../includes/location_fields.php';
+            ?>
             <div class="col-md-6">
               <label class="form-label small fw-semibold">Waktu ditemukan</label>
               <input type="datetime-local" name="report_date" class="form-control" value="<?= date('Y-m-d\TH:i') ?>">

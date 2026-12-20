@@ -44,9 +44,4 @@ $flash = getFlash();
     </header>
 
     <main class="p-3 p-md-4 flex-grow-1">
-      <?php if ($flash): ?>
-        <div class="alert alert-<?= e($flash['type']) ?> alert-dismissible fade show alert-auto-dismiss shadow-sm rounded-3 mb-4" role="alert">
-          <?= e($flash['message']) ?>
-          <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-        </div>
-      <?php endif; ?>
+      <?php renderFlashAlert($flash, 'mb-4'); ?>

@@ -1,0 +1,106 @@
+====================================================================
+ALUR DEMO SISTEM CAMPUS LOST & FOUND (UMS)
+====================================================================
+
+1. INFORMASI AKSES & AKUN DEMO
+--------------------------------------------------------------------
+URL Lokal (XAMPP Port 3307):
+  - Portal Mahasiswa : http://localhost/campus-lost-found/
+  - Halaman Login    : http://localhost/campus-lost-found/login.php
+  - Panel Admin      : http://localhost/campus-lost-found/admin/
+
+Akun Role USER (Mahasiswa) - Tabel `users`:
+  - Email    : mahasiswa@ums.ac.id
+  - Password : Mhs#2026!
+
+Akun Role ADMIN (Administrator) - Tabel `admins`:
+  - Email    : admin@ums.ac.id
+  - Password : Admin#2026
+  - Catatan  : Password admin menggunakan 8-12 karakter dengan kombinasi
+               huruf besar, huruf kecil, angka, dan simbol.
+
+
+2. ALUR DEMO ROLE USER (MAHASISWA)
+--------------------------------------------------------------------
+Langkah 1 - Registrasi & Login:
+  1. Buka http://localhost/campus-lost-found/register.php untuk mencoba
+     pendaftaran akun mahasiswa baru (mengisi Nama, NIM, Email, Password).
+     Akun mahasiswa otomatis tersimpan ke tabel `users`.
+  2. Atau buka login.php, pilih peran "Mahasiswa", masukkan:
+     Email: mahasiswa@ums.ac.id | Password: Mhs#2026!
+
+Langkah 2 - Menjelajah Beranda & Katalog Barang Temuan:
+  1. Pada Beranda (index.php), lihat daftar "Barang Terbaru Ditemukan"
+     (termasuk foto Dompet, Helm, Jam Tangan, Kunci Kos, STNK Motor, dll).
+  2. Klik "Temukan Barang" (katalog.php) lalu uji filter berdasarkan
+     Nama Barang, Kategori, Lokasi, atau Tanggal.
+
+Langkah 3 - Detail Barang & Galeri 3 Sudut:
+  1. Klik salah satu kartu barang (misalnya "Dompet Hitam" atau "Helm").
+  2. Di halaman detail-barang.php, klik tombol sudut foto (Depan, Belakang,
+     Samping) dan tombol "Perbesar" untuk melihat modal galeri.
+
+Langkah 4 - Melaporkan Barang Hilang:
+  1. Klik menu "Laporkan Kehilangan" (lapor-hilang.php).
+  2. Isi Nama Barang, Kategori, pilih dropdown "Kampus"
+     (Kampus 1 Pabelan / Kampus 2 Pabelan / Kampus 4 FKU/Rusunawa),
+     lalu pilih "Gedung" sesuai kampus, dan isi "Detail lokasi lengkap"
+     (contoh: Lantai 2, Ruang D204 dekat meja depan).
+  3. Isi Tanggal, Deskripsi, dan Ciri Khusus (hanya dilihat petugas),
+     lalu klik "Kirim Laporan Kehilangan".
+
+Langkah 5 - Mengajukan Klaim & Memantau Aktivitas:
+  1. Buka detail barang temuan -> klik "Ajukan Klaim Barang Ini".
+  2. Isi merek, warna, ciri khusus kepemilikan, dan unggah file bukti
+     (nota/foto/KTM), lalu kirim.
+  3. Buka "Aktivitas saya" (aktivitas.php), "Notifikasi" (notifikasi.php),
+     dan "Jadwal Pengambilan" (jadwal-pengambilan.php) untuk memantau status.
+  4. Cek Peta Lokasi Pos di footer bawah halaman (bisa digeser, zoom,
+     dan klik "Lebarkan Peta" atau "Lihat di Google Maps").
+
+
+3. ALUR DEMO ROLE ADMIN (ADMINISTRATOR / PETUGAS)
+--------------------------------------------------------------------
+Langkah 1 - Login Admin & Uji Keamanan Brute Force:
+  1. Buka login.php, pilih peran "Admin".
+  2. (Uji keamanan) Coba masukkan password salah 5 kali berturut-turut:
+     sistem akan menampilkan pesan kesalahan generik dan mengunci sementara
+     selama 15 detik.
+  3. Setelah 15 detik, login dengan akun valid:
+     Email: admin@ums.ac.id | Password: Admin#2026
+
+Langkah 2 - Dasbor & Analitik:
+  1. Lihat ringkasan KPI real-time, grafik kategori, tren laporan,
+     dan antrean tindakan di admin/index.php.
+  2. Coba tombol "Ciutkan menu" di sidebar untuk animasi mode penuh/ringkas.
+
+Langkah 3 - Mencatat Barang Temuan & Upload 3 Foto Sudut:
+  1. Buka menu "Laporan penemuan" (admin/laporan-temuan.php).
+  2. Klik "Catat Penemuan Baru", pilih Kampus -> Gedung -> Detail Lokasi,
+     lalu unggah foto Depan, Belakang, dan Samping.
+  3. Setelah disimpan, klik "Pratinjau" untuk melihat foto, dan cek di
+     katalog mahasiswa bahwa barang baru langsung tampil.
+
+Langkah 4 - Verifikasi Laporan & Klaim (Wajib Konfirmasi Password Admin):
+  1. Buka "Verifikasi laporan" (admin/verifikasi-laporan.php) atau
+     "Laporan kehilangan" (admin/laporan-hilang.php).
+  2. Setujui atau tolak laporan dengan memasukkan catatan dan konfirmasi
+     ulang password admin (`Admin#2026`). Keputusan dapat diubah kapan saja.
+  3. Buka "Verifikasi klaim" (admin/verifikasi-klaim.php), klik "Periksa Klaim",
+     cocokkan bukti pengaju dengan ciri privat petugas, tentukan jadwal
+     pengambilan, lalu masukkan password admin untuk menyetujui/menolak.
+
+Langkah 5 - Inventaris & Pengembalian Barang:
+  1. Buka "Inventaris barang" (admin/inventaris.php) untuk menambah, mengedit,
+     atau menghapus data barang.
+  2. Buka "Pengembalian" (admin/pengembalian.php) -> klik "Catat Diserahkan"
+     saat barang sudah diambil pemiliknya.
+
+Langkah 6 - Manajemen Admin & Audit Log:
+  1. Buka "Manajemen admin" (admin/manajemen-admin.php) khusus Super Admin:
+     tambah akun petugas baru (password 8-12 karakter kombinasi), edit,
+     reset password, atau nonaktifkan/aktifkan akun admin lain.
+  2. Buka "Audit log" (admin/audit-log.php) untuk melihat seluruh rekaman
+     aktivitas admin (login, gagal login, verifikasi, perubahan akun) yang
+     bersifat read-only.
+====================================================================

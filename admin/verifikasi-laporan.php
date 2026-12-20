@@ -8,13 +8,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['report_id'], $_POST['
     $rid = (int) $_POST['report_id'];
     $decision = $_POST['decision']; // publish | reject
     $notes = trim($_POST['notes'] ?? '');
-    $reauthPw = $_POST['confirm_admin_password'] ?? '';
-
-    if (!verifyAdminReauth($pdo, (int) $admin['admin_id'], $reauthPw)) {
-        setFlash('danger', 'Verifikasi ulang password admin gagal. Keputusan tidak disimpan.');
-        logAdminActivity($pdo, (int) $admin['admin_id'], 'REAUTH_FAILED', "Gagal verifikasi ulang saat memverifikasi laporan #$rid.", 'report', $rid);
-        redirect('admin/verifikasi-laporan.php');
-    }
+    requireAdminReauthOrRedirect($pdo, $admin, 'admin/verifikasi-laporan.php', "Gagal verifikasi ulang saat memverifikasi laporan #$rid.", 'report', $rid);
 
     $repStmt = $pdo->prepare('SELECT * FROM reports WHERE report_id = ? LIMIT 1');
     $repStmt->execute([$rid]);
