@@ -96,7 +96,7 @@ INSERT IGNORE INTO `claims`
 (`claim_id`, `report_id`, `user_id`, `claim_description`, `brand`, `color`, `serial_number`, `proof_of_ownership`, `claim_status`, `pickup_at`, `pickup_location`)
 VALUES
 (1, 8, 3, 'Earbuds putih milik saya yang tertinggal di lobi Gedung C setelah seminar.', 'SoundCore', 'Putih', 'TW-88412-ID',
- '{"file":"nota-earbuds.pdf","size":"238 KB","note":"Pembelian resmi April 2025"}',
+ '{"file":"struk-nota.jpg","path":"assets/images/items/struk-nota.jpg","size":"23 KB","note":"Pembelian resmi April 2025"}',
  'pending', '2025-05-26 10:00:00', 'Pos Induk Lost & Found (Gedung Rektorat)'),
 (2, 1, 2, 'Dompet hitam berisi KTM dan 2 kartu ATM atas nama Raka Pratama.', 'Eiger', 'Hitam', '-',
  '{"file":"ktm-raka.jpg","size":"145 KB","note":"Foto KTM dan kartu identitas"}',
