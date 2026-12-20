@@ -12,7 +12,7 @@ $flash = getFlash();
   <title><?= e($pageTitle ?? 'Admin') ?> · <?= e(APP_NAME) ?></title>
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
   <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
-  <link href="<?= e(url('assets/css/app.css')) ?>" rel="stylesheet">
+  <link href="<?= e(url('assets/css/app.css')) ?>?v=20261220" rel="stylesheet">
 </head>
 <body>
 <div class="admin-shell">

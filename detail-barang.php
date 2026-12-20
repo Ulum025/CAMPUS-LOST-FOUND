@@ -98,8 +98,8 @@ require __DIR__ . '/includes/header_student.php';
           </div>
           <div class="col-sm-6">
             <div class="p-3 rounded-3 bg-light border h-100">
-              <div class="small text-muted">Lokasi ditemukan</div>
-              <div class="fw-semibold" style="color: var(--warna-ink);"><?= e($item['location']) ?></div>
+              <div class="small text-muted mb-1">Lokasi ditemukan</div>
+              <?= renderLocationChips($item['location']) ?>
             </div>
           </div>
           <div class="col-sm-6">

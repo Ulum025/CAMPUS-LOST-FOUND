@@ -14,9 +14,12 @@
       </div>
       <p class="small text-muted mb-2 flex-grow-1"><?= e(mb_strimwidth($item['description'], 0, 80, '...')) ?></p>
       <div class="small text-muted">
-        <div><i class="bi bi-geo-alt me-1"></i><?= e($item['location']) ?> &middot; <?= e(formatTanggal($item['report_date'])) ?></div>
-        <div class="mt-1 fw-semibold" style="color: var(--warna-blue);">
-          <?= e($item['category_name']) ?><?= !empty($showPublicCode) ? ' &middot; ' . e($item['public_code']) : '' ?>
+        <div class="mb-1"><?= renderLocationChips($item['location']) ?></div>
+        <div class="d-flex justify-content-between align-items-center mt-1">
+          <span class="fw-semibold" style="color: var(--warna-blue);">
+            <?= e($item['category_name']) ?><?= !empty($showPublicCode) ? ' &middot; ' . e($item['public_code']) : '' ?>
+          </span>
+          <span><?= e(formatTanggal($item['report_date'])) ?></span>
         </div>
       </div>
     </div>

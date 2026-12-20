@@ -8,13 +8,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'], $_POST['rep
     $rid = (int) $_POST['report_id'];
     $action = $_POST['action'];
     $notes = trim($_POST['notes'] ?? '');
-    requireAdminReauthOrRedirect($pdo, $admin, 'admin/laporan-hilang.php', "Gagal verifikasi ulang saat memverifikasi laporan kehilangan #$rid.", 'report', $rid);
 
     $repStmt = $pdo->prepare('SELECT * FROM reports WHERE report_id = ? LIMIT 1');
     $repStmt->execute([$rid]);
     $rep = $repStmt->fetch();
 
     if ($rep) {
+        if ($action === 'delete') {
+            $pdo->prepare("DELETE FROM reports WHERE report_id = ? AND report_type = 'lost'")->execute([$rid]);
+            logAdminActivity($pdo, (int) $admin['admin_id'], 'DELETE_LOST_REPORT', "Menghapus laporan kehilangan {$rep['public_code']} ({$rep['item_name']}).", 'report', $rid);
+            setFlash('success', "Laporan kehilangan {$rep['public_code']} berhasil dihapus.");
+            redirect('admin/laporan-hilang.php');
+        }
         $newStatus = $action === 'approve' ? 'published' : 'rejected';
         $verStatus = $action === 'approve' ? 'approved' : 'rejected';
         $pdo->prepare('UPDATE reports SET status = ? WHERE report_id = ?')->execute([$newStatus, $rid]);
@@ -111,7 +116,7 @@ require __DIR__ . '/../includes/topbar_admin.php';
               <div class="small text-muted"><?= e($r['category_name']) ?></div>
             </td>
             <td><?= e($r['reporter_name']) ?></td>
-            <td><?= e($r['location']) ?></td>
+            <td><?= renderLocationChips($r['location']) ?></td>
             <td><?= e(formatTanggal($r['report_date'])) ?></td>
             <td><?= renderStatusBadge($r['status']) ?></td>
             <td>
@@ -120,75 +125,82 @@ require __DIR__ . '/../includes/topbar_admin.php';
               </button>
             </td>
           </tr>
-
-          <!-- Modal Detail Laporan Kehilangan (sesuai Dialog prototipe 86:3745) -->
-          <div class="modal fade" id="lostDetailModal<?= (int) $r['report_id'] ?>" tabindex="-1" aria-hidden="true">
-            <div class="modal-dialog modal-dialog-centered">
-              <div class="modal-content border-0 rounded-4 overflow-hidden">
-                <div class="modal-accent-bar mt-2"></div>
-                <div class="modal-header border-0 pb-0">
-                  <div>
-                    <div class="small fw-bold text-uppercase text-muted" style="font-size: 11px;">
-                      <?= e($r['public_code']) ?> &middot; <?= e(strtoupper(statusMeta($r['status'])['label'])) ?>
-                    </div>
-                    <h5 class="font-serif-display modal-title" style="color: var(--warna-ink);"><?= e($r['item_name']) ?></h5>
-                  </div>
-                  <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-                </div>
-                <form method="post">
-                  <?= csrfField() ?>
-                  <input type="hidden" name="report_id" value="<?= (int) $r['report_id'] ?>">
-                  <div class="modal-body">
-                    <p class="small text-muted mb-3">Periksa data laporan sebelum mencatat keputusan.</p>
-                    <div class="p-3 rounded-3 bg-light border mb-2">
-                      <div class="small text-muted">Pelapor</div>
-                      <div class="fw-semibold"><?= e($r['reporter_name']) ?></div>
-                    </div>
-                    <div class="row g-2 mb-2">
-                      <div class="col-6">
-                        <div class="p-3 rounded-3 bg-light border">
-                          <div class="small text-muted">Lokasi</div>
-                          <div class="fw-semibold"><?= e($r['location']) ?></div>
-                        </div>
-                      </div>
-                      <div class="col-6">
-                        <div class="p-3 rounded-3 bg-light border">
-                          <div class="small text-muted">Tanggal</div>
-                          <div class="fw-semibold"><?= e(formatTanggal($r['report_date'])) ?></div>
-                        </div>
-                      </div>
-                    </div>
-                    <div class="p-3 rounded-3 bg-light border mb-2 small">
-                      <div class="text-muted">Deskripsi</div>
-                      <div><?= nl2br(e($r['description'])) ?></div>
-                      <?php if ($r['private_details']): ?>
-                        <hr class="my-2">
-                        <div class="text-muted">Ciri Khusus (Privat)</div>
-                        <div class="fw-semibold"><?= nl2br(e($r['private_details'])) ?></div>
-                      <?php endif; ?>
-                    </div>
-                    <div class="mt-2">
-                      <label class="form-label small fw-semibold">Catatan verifikasi (ubah keputusan kapan saja)</label>
-                      <textarea name="notes" rows="2" class="form-control" placeholder="Opsional untuk persetujuan, wajib jika ditolak..."></textarea>
-                    </div>
-                    <div class="mt-2 p-2 rounded-3 bg-light border">
-                      <label class="form-label small fw-bold text-danger mb-1"><i class="bi bi-key me-1"></i>Konfirmasi Password Admin *</label>
-                      <input type="password" name="confirm_admin_password" class="form-control form-control-sm" placeholder="Masukkan password Anda" required>
-                    </div>
-                  </div>
-                  <div class="modal-footer border-0 pt-0">
-                    <button type="button" class="btn btn-campus-secondary btn-sm" data-bs-dismiss="modal">Tutup</button>
-                    <button type="submit" name="action" value="reject" class="btn btn-campus-danger btn-sm">Tolak</button>
-                    <button type="submit" name="action" value="approve" class="btn btn-campus-primary btn-sm">Setujui &amp; Publikasikan</button>
-                  </div>
-                </form>
-              </div>
-            </div>
-          </div>
         <?php endforeach; ?>
       </tbody>
     </table>
   </div>
 </div>
+
+<?php foreach ($reports as $r): ?>
+  <!-- Modal Detail Laporan Kehilangan (di luar tabel) -->
+  <div class="modal fade" id="lostDetailModal<?= (int) $r['report_id'] ?>" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content border-0 rounded-4 overflow-hidden">
+        <div class="modal-accent-bar mt-2"></div>
+        <div class="modal-header border-0 pb-0">
+          <div>
+            <div class="small fw-bold text-uppercase text-muted" style="font-size: 11px;">
+              <?= e($r['public_code']) ?> &middot; <?= e(strtoupper(statusMeta($r['status'])['label'])) ?>
+            </div>
+            <h5 class="font-serif-display modal-title" style="color: var(--warna-ink);"><?= e($r['item_name']) ?></h5>
+          </div>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <form method="post">
+          <?= csrfField() ?>
+          <input type="hidden" name="report_id" value="<?= (int) $r['report_id'] ?>">
+          <div class="modal-body">
+            <p class="small text-muted mb-3">Periksa data laporan sebelum mencatat keputusan.</p>
+            <div class="p-3 rounded-3 bg-light border mb-2">
+              <div class="small text-muted">Pelapor</div>
+              <div class="fw-semibold"><?= e($r['reporter_name']) ?></div>
+            </div>
+            <div class="row g-2 mb-2">
+              <div class="col-6">
+                <div class="p-3 rounded-3 bg-light border">
+                  <div class="small text-muted">Lokasi</div>
+                  <div class="fw-semibold"><?= e($r['location']) ?></div>
+                </div>
+              </div>
+              <div class="col-6">
+                <div class="p-3 rounded-3 bg-light border">
+                  <div class="small text-muted">Tanggal</div>
+                  <div class="fw-semibold"><?= e(formatTanggal($r['report_date'])) ?></div>
+                </div>
+              </div>
+            </div>
+            <div class="p-3 rounded-3 bg-light border mb-2 small">
+              <div class="text-muted">Deskripsi</div>
+              <div><?= nl2br(e($r['description'])) ?></div>
+              <?php if ($r['private_details']): ?>
+                <hr class="my-2">
+                <div class="text-muted">Ciri Khusus (Privat)</div>
+                <div class="fw-semibold"><?= nl2br(e($r['private_details'])) ?></div>
+              <?php endif; ?>
+            </div>
+            <?php if (!in_array($r['status'], ['published', 'claim', 'returned', 'closed'], true)): ?>
+              <div class="mt-2">
+                <label class="form-label small fw-semibold">Catatan verifikasi</label>
+                <textarea name="notes" rows="2" class="form-control" placeholder="Opsional untuk persetujuan, wajib jika ditolak..."></textarea>
+              </div>
+            <?php endif; ?>
+          </div>
+          <div class="modal-footer border-0 pt-0 justify-content-between">
+            <button type="submit" name="action" value="delete" class="btn btn-campus-danger btn-sm" onclick="return confirm('Hapus laporan kehilangan ini secara permanen?');">
+              <i class="bi bi-trash me-1"></i> Hapus
+            </button>
+            <div class="d-flex gap-2">
+              <button type="button" class="btn btn-campus-secondary btn-sm" data-bs-dismiss="modal">Tutup</button>
+              <?php if (!in_array($r['status'], ['published', 'claim', 'returned', 'closed'], true)): ?>
+                <button type="submit" name="action" value="reject" class="btn btn-campus-danger btn-sm">Tolak</button>
+                <button type="submit" name="action" value="approve" class="btn btn-campus-primary btn-sm">Setujui &amp; Publikasikan</button>
+              <?php endif; ?>
+            </div>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+<?php endforeach; ?>
 
 <?php require __DIR__ . '/../includes/footer_admin.php'; ?>

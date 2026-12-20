@@ -20,6 +20,11 @@ if (!$item) {
     redirect('katalog.php');
 }
 
+if (in_array($item['status'], ['returned', 'closed'], true)) {
+    setFlash('warning', 'Barang ini sudah dikembalikan kepada pemiliknya dan tidak dapat diklaim kembali.');
+    redirect('detail-barang.php?id=' . $reportId);
+}
+
 $error = '';
 $claimSuccess = false;
 

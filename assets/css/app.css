@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Frank+Ruhl+Libre:wght@700;900&family=Inter:wght@400;500;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Frank+Ruhl+Libre:wght@700;900&family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600&display=swap');
 
 :root {
   --warna-canvas: #faf9f5;
@@ -155,42 +155,99 @@ canvas {
 .badge-status {
   display: inline-flex;
   align-items: center;
+  gap: 6px;
   padding: 4px 12px;
   border-radius: 999px;
+  font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
   font-size: 12px;
   font-weight: 600;
   white-space: nowrap;
 }
 
-.badge-status-pending,
-.badge-status-rejected {
-  background-color: #fde8e8;
-  color: #9d252b;
+.badge-status::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background-color: currentColor;
+  flex-shrink: 0;
+}
+
+.badge-status-pending {
+  background-color: #FFF1C2;
+  color: #805B00;
 }
 
 .badge-status-claim {
-  background-color: #fff0cb;
-  color: #6f4b0a;
+  background-color: #E9E2FF;
+  color: #5136A5;
 }
 
 .badge-status-published {
-  background-color: #e9eff5;
-  color: #344e6b;
+  background-color: #D9F2E3;
+  color: #176B40;
 }
 
 .badge-status-verified {
-  background-color: #e0effe;
-  color: #1e4b8f;
+  background-color: #DCEAFF;
+  color: #2455A0;
 }
 
 .badge-status-returned {
-  background-color: #e6f4ea;
-  color: #1e7e34;
+  background-color: #CCF0ED;
+  color: #126B65;
 }
 
 .badge-status-closed {
-  background-color: #eef2f6;
-  color: #4e617a;
+  background-color: #E8EAED;
+  color: #454B55;
+}
+
+.badge-status-rejected {
+  background-color: #FCE0E0;
+  color: #A52828;
+}
+
+/* Tampilan lokasi kotak-kotak (pill kampus + gedung + detail) */
+.loc-chips-wrap {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.loc-campus-pill {
+  display: inline-flex;
+  align-items: center;
+  background-color: #203b60;
+  color: #ffffff;
+  font-size: 11.5px;
+  font-weight: 600;
+  padding: 4px 10px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.loc-divider {
+  color: #c5d4e7;
+  font-weight: 600;
+}
+
+.loc-building-box {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.25;
+}
+
+.loc-building-name {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--warna-ink);
+}
+
+.loc-detail-text {
+  font-size: 11.5px;
+  color: var(--warna-muted);
 }
 
 /* Navigasi atas portal mahasiswa */
@@ -379,6 +436,7 @@ canvas {
 /* Tata letak dan sidebar halaman admin */
 .admin-shell {
   display: flex;
+  align-items: stretch;
   min-height: 100vh;
   background-color: var(--warna-canvas);
 }
@@ -392,9 +450,8 @@ canvas {
   flex-direction: column;
   transition: width 0.28s cubic-bezier(0.22, 1, 0.36, 1);
   overflow: hidden;
-  position: sticky;
-  top: 0;
-  height: 100vh;
+  align-self: stretch;
+  min-height: 100vh;
 }
 
 .admin-sidebar.collapsed {

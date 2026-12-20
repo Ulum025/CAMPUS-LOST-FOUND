@@ -14,9 +14,11 @@ $myReportsStmt->execute([$user['user_id']]);
 $myReports = $myReportsStmt->fetchAll();
 
 $myClaimsStmt = $pdo->prepare("
-    SELECT cl.*, r.item_name, r.public_code, r.location
+    SELECT cl.*, r.item_name, r.public_code, r.location,
+           hr.handover_date, hr.status AS handover_status
     FROM claims cl
     JOIN reports r ON r.report_id = cl.report_id
+    LEFT JOIN handover_records hr ON hr.claim_id = cl.claim_id
     WHERE cl.user_id = ?
     ORDER BY cl.created_at DESC
 ");
@@ -65,7 +67,7 @@ require __DIR__ . '/includes/header_student.php';
                   <div class="small text-muted"><?= e($r['category_name']) ?></div>
                 </td>
                 <td><?= $r['report_type'] === 'lost' ? 'Hilang' : 'Ditemukan' ?></td>
-                <td><?= e($r['location']) ?></td>
+                <td><?= renderLocationChips($r['location']) ?></td>
                 <td><?= e(formatTanggal($r['report_date'])) ?></td>
                 <td><?= renderStatusBadge($r['status']) ?></td>
               </tr>
@@ -93,7 +95,8 @@ require __DIR__ . '/includes/header_student.php';
               <th>Barang</th>
               <th>Lokasi Temuan</th>
               <th>Tanggal Klaim</th>
-              <th>Jadwal Pengambilan</th>
+              <th>Jadwal &amp; Lokasi Ambil</th>
+              <th>Tanggal Diterima</th>
               <th>Status</th>
             </tr>
           </thead>
@@ -104,7 +107,7 @@ require __DIR__ . '/includes/header_student.php';
                   <div class="fw-semibold" style="color: var(--warna-ink);"><?= e($cl['item_name']) ?></div>
                   <div class="small text-muted"><?= e($cl['public_code']) ?></div>
                 </td>
-                <td><?= e($cl['location']) ?></td>
+                <td><?= renderLocationChips($cl['location']) ?></td>
                 <td><?= e(formatTanggal($cl['created_at'])) ?></td>
                 <td>
                   <?php if ($cl['pickup_at']): ?>
@@ -112,6 +115,14 @@ require __DIR__ . '/includes/header_student.php';
                     <div class="small text-muted"><?= e($cl['pickup_location'] ?? 'Pos Induk') ?></div>
                   <?php else: ?>
                     <span class="small text-muted">Menunggu persetujuan</span>
+                  <?php endif; ?>
+                </td>
+                <td>
+                  <?php if (!empty($cl['handover_date']) || !empty($cl['returned_at'])): ?>
+                    <div class="small fw-semibold text-success"><?= e(formatTanggal($cl['handover_date'] ?: $cl['returned_at'])) ?></div>
+                    <div class="small text-muted">Tercatat oleh admin</div>
+                  <?php else: ?>
+                    <span class="small text-muted">-</span>
                   <?php endif; ?>
                 </td>
                 <td><?= renderStatusBadge($cl['claim_status']) ?></td>

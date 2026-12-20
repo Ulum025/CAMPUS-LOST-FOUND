@@ -4,9 +4,11 @@ $user = requireLogin();
 $pdo = getDbConnection();
 
 $stmt = $pdo->prepare("
-    SELECT cl.*, r.item_name, r.public_code, r.storage_location
+    SELECT cl.*, r.item_name, r.public_code, r.storage_location,
+           hr.handover_date, hr.identity_type
     FROM claims cl
     JOIN reports r ON r.report_id = cl.report_id
+    LEFT JOIN handover_records hr ON hr.claim_id = cl.claim_id
     WHERE cl.user_id = ? AND cl.claim_status IN ('approved', 'returned')
     ORDER BY cl.pickup_at DESC, cl.created_at DESC
 ");
@@ -45,8 +47,8 @@ require __DIR__ . '/includes/header_student.php';
               <div class="small text-muted d-flex flex-column gap-1">
                 <div><i class="bi bi-calendar-event me-2 text-primary"></i><strong>Jadwal:</strong> <?= e($s['pickup_at'] ? date('d M Y, H:i', strtotime($s['pickup_at'])) . ' WIB' : 'Segera konfirmasi di pos') ?></div>
                 <div><i class="bi bi-geo-alt me-2 text-primary"></i><strong>Lokasi:</strong> <?= e($s['pickup_location'] ?: ($s['storage_location'] ?: 'Pos Induk Lost & Found')) ?></div>
-                <?php if ($s['returned_at']): ?>
-                  <div class="text-success fw-semibold mt-1"><i class="bi bi-check-circle me-1"></i>Sudah diserahkan pada <?= e(formatTanggal($s['returned_at'])) ?></div>
+                <?php if ($s['returned_at'] || !empty($s['handover_date'])): ?>
+                  <div class="text-success fw-semibold mt-1"><i class="bi bi-check-circle me-1"></i>Barang telah dikembalikan pada <?= e(formatTanggal($s['handover_date'] ?: $s['returned_at'])) ?><?= !empty($s['identity_type']) ? ' (Verifikasi ' . e($s['identity_type']) . ')' : '' ?></div>
                 <?php endif; ?>
               </div>
             </div>

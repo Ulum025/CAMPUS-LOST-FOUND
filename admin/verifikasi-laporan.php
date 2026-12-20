@@ -8,7 +8,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['report_id'], $_POST['
     $rid = (int) $_POST['report_id'];
     $decision = $_POST['decision']; // publish | reject
     $notes = trim($_POST['notes'] ?? '');
-    requireAdminReauthOrRedirect($pdo, $admin, 'admin/verifikasi-laporan.php', "Gagal verifikasi ulang saat memverifikasi laporan #$rid.", 'report', $rid);
 
     $repStmt = $pdo->prepare('SELECT * FROM reports WHERE report_id = ? LIMIT 1');
     $repStmt->execute([$rid]);
@@ -102,14 +101,13 @@ require __DIR__ . '/../includes/topbar_admin.php';
               </td>
               <td><?= $r['report_type'] === 'lost' ? 'Hilang' : 'Ditemukan' ?></td>
               <td><?= e($r['reporter_name']) ?></td>
-              <td><?= e($r['location']) ?></td>
+              <td><?= renderLocationChips($r['location']) ?></td>
               <td><?= renderStatusBadge($r['status']) ?></td>
               <td>
                 <form method="post" class="d-flex gap-1 align-items-center flex-wrap">
                   <?= csrfField() ?>
                   <input type="hidden" name="report_id" value="<?= (int) $r['report_id'] ?>">
-                  <input type="text" name="notes" class="form-control form-control-sm" placeholder="Catatan..." style="max-width: 130px;">
-                  <input type="password" name="confirm_admin_password" class="form-control form-control-sm" placeholder="Password admin *" style="max-width: 135px;" required>
+                  <input type="text" name="notes" class="form-control form-control-sm" placeholder="Catatan..." style="max-width: 150px;">
                   <button type="submit" name="decision" value="publish" class="btn btn-campus-primary btn-sm">Setujui</button>
                   <button type="submit" name="decision" value="reject" class="btn btn-campus-danger btn-sm">Tolak</button>
                 </form>
@@ -143,14 +141,17 @@ require __DIR__ . '/../includes/topbar_admin.php';
             <td><?= $ar['report_type'] === 'lost' ? 'Hilang' : 'Ditemukan' ?></td>
             <td><?= renderStatusBadge($ar['status']) ?></td>
             <td>
-              <form method="post" class="d-flex gap-1 align-items-center flex-wrap">
-                <?= csrfField() ?>
-                <input type="hidden" name="report_id" value="<?= (int) $ar['report_id'] ?>">
-                <input type="text" name="notes" class="form-control form-control-sm" placeholder="Alasan perubahan..." style="max-width: 140px;">
-                <input type="password" name="confirm_admin_password" class="form-control form-control-sm" placeholder="Password admin *" style="max-width: 135px;" required>
-                <button type="submit" name="decision" value="publish" class="btn btn-campus-primary btn-sm">Setujui / Publikasi</button>
-                <button type="submit" name="decision" value="reject" class="btn btn-campus-danger btn-sm">Tolak</button>
-              </form>
+              <?php if (in_array($ar['status'], ['published', 'claim', 'returned', 'closed'], true)): ?>
+                <span class="small text-success fw-semibold"><i class="bi bi-check-circle me-1"></i>Sudah Disetujui</span>
+              <?php else: ?>
+                <form method="post" class="d-flex gap-1 align-items-center flex-wrap">
+                  <?= csrfField() ?>
+                  <input type="hidden" name="report_id" value="<?= (int) $ar['report_id'] ?>">
+                  <input type="text" name="notes" class="form-control form-control-sm" placeholder="Catatan..." style="max-width: 160px;">
+                  <button type="submit" name="decision" value="publish" class="btn btn-campus-primary btn-sm">Setujui</button>
+                  <button type="submit" name="decision" value="reject" class="btn btn-campus-danger btn-sm">Tolak</button>
+                </form>
+              <?php endif; ?>
             </td>
           </tr>
         <?php endforeach; ?>

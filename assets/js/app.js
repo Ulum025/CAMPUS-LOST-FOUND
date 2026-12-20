@@ -128,29 +128,42 @@ document.addEventListener('DOMContentLoaded', () => {
     ]
   };
 
-  document.querySelectorAll('[data-campus-select]').forEach((campusSelect) => {
+  function populateBuildingsForScope(campusSelect, preselect = '') {
     const scope = campusSelect.closest('form') || document;
     const buildingSelect = scope.querySelector('[data-building-select]');
     if (!buildingSelect) return;
 
-    const populateBuildings = (campusName, preselect = '') => {
-      const list = campusBuildings[campusName] || [];
-      buildingSelect.innerHTML = '<option value="">Pilih Gedung</option>';
-      list.forEach((b) => {
-        const opt = document.createElement('option');
-        opt.value = b;
-        opt.textContent = b;
-        if (b === preselect) opt.selected = true;
-        buildingSelect.appendChild(opt);
-      });
-    };
-
-    if (campusSelect.value) {
-      populateBuildings(campusSelect.value, buildingSelect.dataset.selected || '');
-    }
-
-    campusSelect.addEventListener('change', () => {
-      populateBuildings(campusSelect.value, '');
+    const list = campusBuildings[campusSelect.value] || [];
+    buildingSelect.innerHTML = '<option value="">Pilih Gedung</option>';
+    list.forEach((b) => {
+      const opt = document.createElement('option');
+      opt.value = b;
+      opt.textContent = b;
+      if (b === preselect) opt.selected = true;
+      buildingSelect.appendChild(opt);
     });
+  }
+
+  document.querySelectorAll('[data-campus-select]').forEach((campusSelect) => {
+    const scope = campusSelect.closest('form') || document;
+    const buildingSelect = scope.querySelector('[data-building-select]');
+    if (campusSelect.value && buildingSelect) {
+      populateBuildingsForScope(campusSelect, buildingSelect.dataset.selected || '');
+    }
+  });
+
+  document.addEventListener('change', (e) => {
+    const campusSelect = e.target.closest('[data-campus-select]');
+    if (campusSelect) {
+      populateBuildingsForScope(campusSelect, '');
+    }
+  });
+
+  document.addEventListener('shown.bs.modal', (e) => {
+    const campusSelect = e.target.querySelector('[data-campus-select]');
+    const buildingSelect = e.target.querySelector('[data-building-select]');
+    if (campusSelect && campusSelect.value && buildingSelect) {
+      populateBuildingsForScope(campusSelect, buildingSelect.dataset.selected || buildingSelect.value || '');
+    }
   });
 });

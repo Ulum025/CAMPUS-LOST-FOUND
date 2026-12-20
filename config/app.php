@@ -5,6 +5,7 @@ declare(strict_types=1);
 // Sembunyikan detail error PHP/DB dari output publik
 ini_set('display_errors', '0');
 ini_set('log_errors', '1');
+date_default_timezone_set('Asia/Jakarta');
 
 define('SESSION_IDLE_TIMEOUT', 900); // Batas tidak aktif sesi 15 menit (900 detik)
 define('LOGIN_MAX_ATTEMPTS', 5);
@@ -229,6 +230,56 @@ function buildLocationString(string $campus, string $building, string $detail = 
         : ($campus !== '' ? $campus : $building);
 
     return $detail !== '' ? "$base | $detail" : $base;
+}
+
+/**
+ * Render tampilan lokasi berbentuk pill kampus, nama gedung, dan detail alamat.
+ */
+function renderLocationChips(?string $location): string
+{
+    $loc = trim((string) $location);
+    if ($loc === '') {
+        return '<span class="text-muted">-</span>';
+    }
+
+    $campus = '';
+    $building = '';
+    $detail = '';
+
+    if (str_contains($loc, ' | ')) {
+        [$left, $detail] = explode(' | ', $loc, 2);
+    } else {
+        $left = $loc;
+    }
+
+    if (str_contains($left, ' - ')) {
+        [$campus, $building] = explode(' - ', $left, 2);
+    } elseif (preg_match('/^Kampus\s+\d+/i', $left)) {
+        $campus = $left;
+    } else {
+        $building = $left;
+    }
+
+    $html = '<div class="loc-chips-wrap">';
+    if ($campus !== '') {
+        $html .= '<span class="loc-campus-pill"><i class="bi bi-geo-alt-fill me-1"></i>' . e($campus) . '</span>';
+    }
+    if ($campus !== '' && $building !== '') {
+        $html .= '<span class="loc-divider">|</span>';
+    }
+    if ($building !== '' || $detail !== '') {
+        $html .= '<div class="loc-building-box">';
+        if ($building !== '') {
+            $html .= '<div class="loc-building-name"><i class="bi bi-building me-1"></i>' . e($building) . '</div>';
+        }
+        if ($detail !== '') {
+            $html .= '<div class="loc-detail-text">' . e($detail) . '</div>';
+        }
+        $html .= '</div>';
+    }
+    $html .= '</div>';
+
+    return $html;
 }
 
 function logAdminActivity(

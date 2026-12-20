@@ -81,18 +81,20 @@ Langkah 3 - Mencatat Barang Temuan & Upload 3 Foto Sudut:
   3. Setelah disimpan, klik "Pratinjau" untuk melihat foto, dan cek di
      katalog mahasiswa bahwa barang baru langsung tampil.
 
-Langkah 4 - Verifikasi Laporan & Klaim (Wajib Konfirmasi Password Admin):
+Langkah 4 - Verifikasi Laporan & Klaim (Tanpa Input Ulang Password):
   1. Buka "Verifikasi laporan" (admin/verifikasi-laporan.php) atau
      "Laporan kehilangan" (admin/laporan-hilang.php).
-  2. Setujui atau tolak laporan dengan memasukkan catatan dan konfirmasi
-     ulang password admin (`Admin#2026`). Keputusan dapat diubah kapan saja.
-  3. Buka "Verifikasi klaim" (admin/verifikasi-klaim.php), klik "Periksa Klaim",
+  2. Langsung klik tombol "Setujui" atau "Tolak" (tidak perlu memasukkan
+     password ulang selama sudah login sebagai Admin).
+  3. Jika laporan sudah disetujui/dipublikasikan, tombol Setujui/Tolak
+     otomatis disembunyikan dan tampil keterangan "Sudah Disetujui".
+  4. Buka "Verifikasi klaim" (admin/verifikasi-klaim.php), klik "Periksa Klaim",
      cocokkan bukti pengaju dengan ciri privat petugas, tentukan jadwal
-     pengambilan, lalu masukkan password admin untuk menyetujui/menolak.
+     pengambilan, lalu klik "Setujui Klaim" atau "Tolak Klaim".
 
 Langkah 5 - Inventaris & Pengembalian Barang:
   1. Buka "Inventaris barang" (admin/inventaris.php) untuk menambah, mengedit,
-     atau menghapus data barang.
+     atau langsung menghapus data barang (klik Hapus -> Ya, Hapus).
   2. Buka "Pengembalian" (admin/pengembalian.php) -> klik "Catat Diserahkan"
      saat barang sudah diambil pemiliknya.
 
@@ -103,4 +105,104 @@ Langkah 6 - Manajemen Admin & Audit Log:
   2. Buka "Audit log" (admin/audit-log.php) untuk melihat seluruh rekaman
      aktivitas admin (login, gagal login, verifikasi, perubahan akun) yang
      bersifat read-only.
+
+
+4. ALUR PERUBAHAN LABEL / STATUS (7 STATUS BADGE)
+--------------------------------------------------------------------
+Supaya tidak bingung saat demo, berikut arti setiap label status,
+warna, dan bagaimana status tersebut bisa berubah:
+
+  1. Menunggu Verifikasi (Kuning #FFF1C2 / Teks #805B00)
+     - Muncul otomatis saat Mahasiswa baru mengirim laporan kehilangan
+       atau saat Admin mencatat penemuan tanpa centang "Langsung publikasikan".
+     - Siapa yang mengubah? Hanya Admin di menu "Verifikasi laporan" atau
+       "Laporan kehilangan".
+
+  2. Terverifikasi (Biru Muda #DCEAFF / Teks #2455A0)
+     - Status opsional yang menandakan data/fisik barang sudah diperiksa
+       petugas sebelum dipublikasikan ke katalog.
+     - Dapat diubah Admin lewat menu "Inventaris barang" (Edit Status).
+
+  3. Dipublikasikan (Hijau #D9F2E3 / Teks #176B40)
+     - Muncul setelah Admin klik "Setujui" pada laporan, ATAU saat Admin
+       mencatat barang temuan dengan centang "Langsung publikasikan".
+     - Barang dengan label ini tampil di Beranda & Katalog Mahasiswa.
+     - Setelah berstatus Dipublikasikan, tombol Setujui/Tolak tidak lagi
+       ditampilkan di daftar verifikasi.
+
+  4. Dalam Proses Klaim (Ungu #E9E2FF / Teks #5136A5)
+     - Berubah otomatis saat ada Mahasiswa yang klik "Ajukan Klaim Barang Ini"
+       pada barang yang sebelumnya berstatus Dipublikasikan.
+     - Siapa yang mengubah berikutnya? Admin di menu "Verifikasi klaim".
+       * Jika Admin klik "Setujui Klaim" -> status klaim menjadi Disetujui
+         dan masuk ke menu "Pengembalian" (beserta jadwal & lokasi ambil).
+       * Jika Admin klik "Tolak Klaim" -> status barang otomatis kembali
+         menjadi "Dipublikasikan" agar pemilik asli lain bisa mengklaim.
+
+  5. Dikembalikan (Toska #CCF0ED / Teks #126B65)
+     - Berubah otomatis saat Admin membuka menu "Pengembalian" lalu klik
+       tombol "Catat Diserahkan" setelah pemilik mengambil barang di pos.
+
+  6. Ditutup (Abu-abu #E8EAED / Teks #454B55)
+     - Status arsip untuk kasus yang sudah selesai atau melewati batas
+       penyimpanan. Dapat diubah manual oleh Admin lewat "Inventaris barang".
+
+  7. Ditolak (Merah Muda #FCE0E0 / Teks #A52828)
+     - Muncul jika Admin klik "Tolak" pada laporan atau klaim (misalnya
+       data tidak lengkap atau bukti kepemilikan tidak cocok).
+
+Ringkasan Urutan Alur Normal:
+  [Laporan Baru]     -> Menunggu Verifikasi
+  [Admin Setujui]    -> Dipublikasikan (tampil di Katalog Mahasiswa)
+  [Mahasiswa Klaim]  -> Dalam Proses Klaim
+  [Admin Setujui]    -> Siap Diambil (muncul di menu Pengembalian)
+  [Admin Serahkan]   -> Dikembalikan (selesai)
+  (Alternatif jika ditolak Admin -> Ditolak)
+
+
+5. PROSES BISNIS SISTEM (END-TO-END)
+--------------------------------------------------------------------
+Proses A - Penanganan Barang Hilang (Lost Report):
+  1. Mahasiswa menyadari barang hilang lalu mengecek Katalog Barang Temuan.
+  2. Jika belum ditemukan, Mahasiswa login dan mengisi form Lapor Kehilangan
+     (nama barang, kategori, Kampus -> Gedung -> detail lokasi, ciri privat).
+  3. Sistem menyimpan laporan dengan status "Menunggu Verifikasi" dan
+     mengirim notifikasi otomatis ke Admin & Mahasiswa.
+  4. Admin memeriksa kelengkapan laporan di menu "Verifikasi laporan".
+  5. Jika valid -> Admin klik "Setujui" (status menjadi "Dipublikasikan").
+     Jika tidak valid -> Admin klik "Tolak" (status menjadi "Ditolak").
+
+Proses B - Penanganan Barang Temuan (Found Report):
+  1. Mahasiswa/warga kampus yang menemukan barang menyerahkannya ke
+     Pos Lost & Found / Pos Keamanan UMS.
+  2. Admin mencatat barang temuan melalui menu "Laporan penemuan"
+     lengkap dengan 3 foto sudut (Depan, Belakang, Samping) dan lokasi
+     penyimpanan di pos.
+  3. Jika dicentang "Langsung publikasikan", barang langsung berstatus
+     "Dipublikasikan" dan muncul di Beranda & Katalog Mahasiswa.
+
+Proses C - Klaim & Pengembalian Barang (Claim & Handover):
+  1. Mahasiswa menemukan barang miliknya di Katalog -> membuka Detail
+     Barang -> klik "Ajukan Klaim Barang Ini".
+  2. Mahasiswa mengisi bukti kepemilikan (merek, warna, no. seri, ciri
+     khusus, dan unggah file bukti). Status barang berubah otomatis
+     menjadi "Dalam Proses Klaim".
+  3. Admin mencocokkan bukti pengaju dengan ciri privat di menu
+     "Verifikasi klaim".
+     - Disetujui -> Admin menentukan jadwal & lokasi pengambilan;
+       barang masuk ke daftar "Pengembalian".
+     - Ditolak   -> status barang kembali ke "Dipublikasikan".
+  4. Pemilik datang ke Pos membawa identitas asli (KTM/KTP). Admin
+     menyerahkan barang lalu klik "Catat Diserahkan" sehingga status
+     berubah menjadi "Dikembalikan" (selesai).
+
+Proses D - Ringkasan CRUD per Modul:
+  - Inventaris Barang  : Create, Read, Update, Delete (penuh).
+  - Laporan Kehilangan : Create (Mahasiswa), Read/Verify/Delete (Admin).
+  - Laporan Penemuan   : Create (+3 foto), Read (+Pratinjau), Delete (Admin).
+  - Klaim & Verifikasi : Create (Mahasiswa), Read/Approve/Reject (Admin).
+  - Pengembalian       : Read & Update status menjadi Dikembalikan (Admin).
+  - Manajemen Admin    : Create, Read, Update, Reset Password,
+                         Aktif/Nonaktifkan (khusus Super Admin).
+  - Audit Log          : Read-only (mencatat aktivitas penting otomatis).
 ====================================================================

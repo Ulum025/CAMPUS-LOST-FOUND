@@ -60,6 +60,11 @@ $currentAdminPage = basename($_SERVER['PHP_SELF']);
       <span class="sidebar-label">Pengembalian</span>
       <?php if ($currentAdminPage === 'pengembalian.php'): ?><span class="active-dot"></span><?php endif; ?>
     </a>
+    <a href="<?= e(url('admin/riwayat-pengembalian.php')) ?>" class="admin-sidebar-link <?= $currentAdminPage === 'riwayat-pengembalian.php' ? 'active' : '' ?>">
+      <i class="bi bi-clock-history"></i>
+      <span class="sidebar-label">Riwayat pengembalian</span>
+      <?php if ($currentAdminPage === 'riwayat-pengembalian.php'): ?><span class="active-dot"></span><?php endif; ?>
+    </a>
     <a href="<?= e(url('admin/notifikasi.php')) ?>" class="admin-sidebar-link <?= $currentAdminPage === 'notifikasi.php' ? 'active' : '' ?>">
       <i class="bi bi-bell"></i>
       <span class="sidebar-label">Notifikasi</span>

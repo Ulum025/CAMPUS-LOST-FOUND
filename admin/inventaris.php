@@ -39,10 +39,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         setFlash('success', "Data barang #$rid berhasil diperbarui.");
     } elseif ($act === 'delete') {
         $rid = (int) ($_POST['report_id'] ?? 0);
-        requireAdminReauthOrRedirect($pdo, $admin, 'admin/inventaris.php', "Gagal verifikasi ulang saat mencoba menghapus inventaris #$rid.", 'report', $rid);
-        $pdo->prepare('DELETE FROM reports WHERE report_id = ?')->execute([$rid]);
-        logAdminActivity($pdo, (int) $admin['admin_id'], 'DELETE_INVENTORY', "Menghapus barang inventaris #$rid.", 'report', $rid);
-        setFlash('success', "Barang inventaris #$rid berhasil dihapus.");
+        if ($rid > 0) {
+            $pdo->prepare('DELETE FROM reports WHERE report_id = ?')->execute([$rid]);
+            logAdminActivity($pdo, (int) $admin['admin_id'], 'DELETE_INVENTORY', "Menghapus barang inventaris #$rid.", 'report', $rid);
+            setFlash('success', "Barang inventaris #$rid berhasil dihapus.");
+        }
     }
     redirect('admin/inventaris.php');
 }
@@ -98,8 +99,8 @@ require __DIR__ . '/../includes/topbar_admin.php';
             </td>
             <td><?= $it['report_type'] === 'lost' ? 'Hilang' : 'Ditemukan' ?></td>
             <td class="small">
-              <div><?= e($it['location']) ?></div>
-              <div class="text-muted"><?= e($it['storage_location'] ?: '-') ?></div>
+              <?= renderLocationChips($it['location']) ?>
+              <div class="text-muted mt-1"><?= e($it['storage_location'] ?: '-') ?></div>
             </td>
             <td><?= renderStatusBadge($it['status']) ?></td>
             <td>
@@ -109,97 +110,93 @@ require __DIR__ . '/../includes/topbar_admin.php';
               </div>
             </td>
           </tr>
-
-          <!-- Modal Edit Barang -->
-          <div class="modal fade" id="editInvModal<?= (int) $it['report_id'] ?>" tabindex="-1" aria-hidden="true">
-            <div class="modal-dialog modal-dialog-centered">
-              <div class="modal-content border-0 rounded-4 overflow-hidden">
-                <div class="modal-accent-bar mt-2"></div>
-                <div class="modal-header border-0 pb-0">
-                  <h5 class="font-serif-display modal-title" style="color: var(--warna-ink);">Edit barang · <?= e($it['public_code']) ?></h5>
-                  <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-                </div>
-                <form method="post">
-                  <?= csrfField() ?>
-                  <input type="hidden" name="crud_action" value="update">
-                  <input type="hidden" name="report_id" value="<?= (int) $it['report_id'] ?>">
-                  <div class="modal-body">
-                    <div class="mb-2">
-                      <label class="form-label small fw-semibold">Nama barang</label>
-                      <input type="text" name="item_name" class="form-control" value="<?= e($it['item_name']) ?>" required>
-                    </div>
-                    <div class="row g-2 mb-2">
-                      <div class="col-6">
-                        <label class="form-label small fw-semibold">Kategori</label>
-                        <select name="category_id" class="form-select">
-                          <?php foreach ($categories as $cat): ?>
-                            <option value="<?= (int) $cat['category_id'] ?>" <?= (int) $it['category_id'] === (int) $cat['category_id'] ? 'selected' : '' ?>><?= e($cat['category_name']) ?></option>
-                          <?php endforeach; ?>
-                        </select>
-                      </div>
-                      <div class="col-6">
-                        <label class="form-label small fw-semibold">Status</label>
-                        <select name="status" class="form-select">
-                          <?php foreach (['pending', 'verified', 'published', 'claim', 'returned', 'closed', 'rejected'] as $st): ?>
-                            <option value="<?= e($st) ?>" <?= $it['status'] === $st ? 'selected' : '' ?>><?= e(statusMeta($st)['label']) ?></option>
-                          <?php endforeach; ?>
-                        </select>
-                      </div>
-                    </div>
-                    <div class="row g-2 mb-2">
-                      <div class="col-6">
-                        <label class="form-label small fw-semibold">Lokasi</label>
-                        <input type="text" name="location" class="form-control" value="<?= e($it['location']) ?>" required>
-                      </div>
-                      <div class="col-6">
-                        <label class="form-label small fw-semibold">Penyimpanan</label>
-                        <input type="text" name="storage_location" class="form-control" value="<?= e($it['storage_location']) ?>">
-                      </div>
-                    </div>
-                    <div>
-                      <label class="form-label small fw-semibold">Deskripsi</label>
-                      <textarea name="description" rows="2" class="form-control"><?= e($it['description']) ?></textarea>
-                    </div>
-                  </div>
-                  <div class="modal-footer border-0 pt-0">
-                    <button type="button" class="btn btn-campus-secondary btn-sm" data-bs-dismiss="modal">Batal</button>
-                    <button type="submit" class="btn btn-campus-primary btn-sm">Simpan perubahan</button>
-                  </div>
-                </form>
-              </div>
-            </div>
-          </div>
-
-          <!-- Modal Konfirmasi Hapus -->
-          <div class="modal fade" id="delInvModal<?= (int) $it['report_id'] ?>" tabindex="-1" aria-hidden="true">
-            <div class="modal-dialog modal-dialog-centered modal-sm">
-              <div class="modal-content border-0 rounded-4 overflow-hidden">
-                <div class="modal-accent-bar mt-2" style="background: #dc3545;"></div>
-                <div class="modal-body text-center p-4">
-                  <h5 class="font-serif-display mb-2" style="color: var(--warna-ink);">Hapus barang?</h5>
-                  <p class="small text-muted mb-3">Data <strong><?= e($it['item_name']) ?></strong> (<?= e($it['public_code']) ?>) akan dihapus permanen.</p>
-                  <form method="post" class="text-start">
-                    <?= csrfField() ?>
-                    <input type="hidden" name="crud_action" value="delete">
-                    <input type="hidden" name="report_id" value="<?= (int) $it['report_id'] ?>">
-                    <div class="mb-3">
-                      <label class="form-label small fw-bold text-danger">Konfirmasi Password Admin *</label>
-                      <input type="password" name="confirm_admin_password" class="form-control form-control-sm" placeholder="Password Anda" required>
-                    </div>
-                    <div class="d-flex justify-content-center gap-2">
-                      <button type="button" class="btn btn-campus-secondary btn-sm" data-bs-dismiss="modal">Batal</button>
-                      <button type="submit" class="btn btn-campus-danger btn-sm">Ya, Hapus</button>
-                    </div>
-                  </form>
-                </div>
-              </div>
-            </div>
-          </div>
         <?php endforeach; ?>
       </tbody>
     </table>
   </div>
 </div>
+
+<?php foreach ($items as $it): ?>
+  <!-- Modal Edit Barang (di luar tabel) -->
+  <div class="modal fade" id="editInvModal<?= (int) $it['report_id'] ?>" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content border-0 rounded-4 overflow-hidden">
+        <div class="modal-accent-bar mt-2"></div>
+        <div class="modal-header border-0 pb-0">
+          <h5 class="font-serif-display modal-title" style="color: var(--warna-ink);">Edit barang &middot; <?= e($it['public_code']) ?></h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <form method="post">
+          <?= csrfField() ?>
+          <input type="hidden" name="crud_action" value="update">
+          <input type="hidden" name="report_id" value="<?= (int) $it['report_id'] ?>">
+          <div class="modal-body">
+            <div class="mb-2">
+              <label class="form-label small fw-semibold">Nama barang</label>
+              <input type="text" name="item_name" class="form-control" value="<?= e($it['item_name']) ?>" required>
+            </div>
+            <div class="row g-2 mb-2">
+              <div class="col-6">
+                <label class="form-label small fw-semibold">Kategori</label>
+                <select name="category_id" class="form-select">
+                  <?php foreach ($categories as $cat): ?>
+                    <option value="<?= (int) $cat['category_id'] ?>" <?= (int) $it['category_id'] === (int) $cat['category_id'] ? 'selected' : '' ?>><?= e($cat['category_name']) ?></option>
+                  <?php endforeach; ?>
+                </select>
+              </div>
+              <div class="col-6">
+                <label class="form-label small fw-semibold">Status</label>
+                <select name="status" class="form-select">
+                  <?php foreach (['pending', 'verified', 'published', 'claim', 'returned', 'closed', 'rejected'] as $st): ?>
+                    <option value="<?= e($st) ?>" <?= $it['status'] === $st ? 'selected' : '' ?>><?= e(statusMeta($st)['label']) ?></option>
+                  <?php endforeach; ?>
+                </select>
+              </div>
+            </div>
+            <div class="row g-2 mb-2">
+              <div class="col-6">
+                <label class="form-label small fw-semibold">Lokasi</label>
+                <input type="text" name="location" class="form-control" value="<?= e($it['location']) ?>" required>
+              </div>
+              <div class="col-6">
+                <label class="form-label small fw-semibold">Penyimpanan</label>
+                <input type="text" name="storage_location" class="form-control" value="<?= e($it['storage_location']) ?>">
+              </div>
+            </div>
+            <div>
+              <label class="form-label small fw-semibold">Deskripsi</label>
+              <textarea name="description" rows="2" class="form-control"><?= e($it['description']) ?></textarea>
+            </div>
+          </div>
+          <div class="modal-footer border-0 pt-0">
+            <button type="button" class="btn btn-campus-secondary btn-sm" data-bs-dismiss="modal">Batal</button>
+            <button type="submit" class="btn btn-campus-primary btn-sm">Simpan perubahan</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Konfirmasi Hapus Langsung (di luar tabel) -->
+  <div class="modal fade" id="delInvModal<?= (int) $it['report_id'] ?>" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-sm">
+      <div class="modal-content border-0 rounded-4 overflow-hidden">
+        <div class="modal-accent-bar mt-2" style="background: #dc3545;"></div>
+        <div class="modal-body text-center p-4">
+          <h5 class="font-serif-display mb-2" style="color: var(--warna-ink);">Hapus barang?</h5>
+          <p class="small text-muted mb-3">Data <strong><?= e($it['item_name']) ?></strong> (<?= e($it['public_code']) ?>) akan dihapus permanen.</p>
+          <form method="post" class="d-flex justify-content-center gap-2">
+            <?= csrfField() ?>
+            <input type="hidden" name="crud_action" value="delete">
+            <input type="hidden" name="report_id" value="<?= (int) $it['report_id'] ?>">
+            <button type="button" class="btn btn-campus-secondary btn-sm" data-bs-dismiss="modal">Batal</button>
+            <button type="submit" class="btn btn-campus-danger btn-sm">Ya, Hapus</button>
+          </form>
+        </div>
+      </div>
+    </div>
+  </div>
+<?php endforeach; ?>
 
 <!-- Modal Tambah Barang -->
 <div class="modal fade" id="addInvModal" tabindex="-1" aria-hidden="true">

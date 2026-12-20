@@ -10,7 +10,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['claim_id'], $_POST['d
     $notes = trim($_POST['notes'] ?? '');
     $pickupAt = trim($_POST['pickup_at'] ?? '');
     $pickupLoc = trim($_POST['pickup_location'] ?? 'Pos Induk Lost & Found (Gedung Rektorat)');
-    requireAdminReauthOrRedirect($pdo, $admin, 'admin/verifikasi-klaim.php', "Gagal verifikasi ulang saat memproses klaim #$cid.", 'claim', $cid);
 
     $clStmt = $pdo->prepare('SELECT cl.*, r.item_name, r.public_code FROM claims cl JOIN reports r ON r.report_id = cl.report_id WHERE cl.claim_id = ? LIMIT 1');
     $clStmt->execute([$cid]);
@@ -93,83 +92,85 @@ require __DIR__ . '/../includes/topbar_admin.php';
               </button>
             </td>
           </tr>
-
-          <!-- Modal Periksa Klaim (sesuai Dialog 86:3766 & 86:3821) -->
-          <div class="modal fade" id="claimModal<?= (int) $cl['claim_id'] ?>" tabindex="-1" aria-hidden="true">
-            <div class="modal-dialog modal-lg modal-dialog-centered">
-              <div class="modal-content border-0 rounded-4 overflow-hidden">
-                <div class="modal-accent-bar mt-2"></div>
-                <div class="modal-header border-0 pb-0">
-                  <div>
-                    <div class="small fw-bold text-uppercase text-muted" style="font-size: 11px;">CLM-<?= str_pad((string) $cl['claim_id'], 4, '0', STR_PAD_LEFT) ?> &middot; BUKTI KEPEMILIKAN</div>
-                    <h5 class="font-serif-display modal-title" style="color: var(--warna-ink);"><?= e($cl['item_name']) ?></h5>
-                  </div>
-                  <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-                </div>
-                <form method="post">
-                  <?= csrfField() ?>
-                  <input type="hidden" name="claim_id" value="<?= (int) $cl['claim_id'] ?>">
-                  <div class="modal-body">
-                    <div class="row g-3 mb-3">
-                      <div class="col-md-6">
-                        <div class="p-3 rounded-3 bg-light border h-100 small">
-                          <div class="fw-bold mb-1" style="color: var(--warna-ink);">Keterangan Pengaju (<?= e($cl['claimant_name']) ?>)</div>
-                          <p class="mb-2"><?= nl2br(e($cl['claim_description'])) ?></p>
-                          <div><strong>Merek:</strong> <?= e($cl['brand'] ?: '-') ?> &middot; <strong>Warna:</strong> <?= e($cl['color'] ?: '-') ?></div>
-                          <div><strong>No. Seri:</strong> <?= e($cl['serial_number'] ?: '-') ?></div>
-                          <?php if (!empty($proof['file'])): ?>
-                            <div class="mt-2 p-2 rounded bg-white border">
-                              <i class="bi bi-file-earmark-text me-1 text-primary"></i>
-                              <strong><?= e($proof['file']) ?></strong>
-                              <?php if (!empty($proof['path'])): ?>
-                                <a href="<?= e(url($proof['path'])) ?>" target="_blank" class="ms-2 small">Buka file</a>
-                              <?php endif; ?>
-                            </div>
-                          <?php endif; ?>
-                        </div>
-                      </div>
-                      <div class="col-md-6">
-                        <div class="p-3 rounded-3 h-100 small" style="background: var(--warna-cream); border: 1px solid #f0e6c2;">
-                          <div class="fw-bold mb-1" style="color: var(--warna-ink);">Ciri Khusus Privat (Data Petugas)</div>
-                          <p class="mb-0"><?= nl2br(e($cl['private_details'] ?: 'Tidak ada catatan privat tambahan.')) ?></p>
-                        </div>
-                      </div>
-                    </div>
-
-                    <div class="row g-2">
-                      <div class="col-md-6">
-                        <label class="form-label small fw-semibold">Jadwal pengambilan (jika disetujui)</label>
-                        <input type="datetime-local" name="pickup_at" class="form-control form-control-sm" value="<?= e($cl['pickup_at'] ? date('Y-m-d\TH:i', strtotime($cl['pickup_at'])) : date('Y-m-d\T10:00', strtotime('+1 day'))) ?>">
-                      </div>
-                      <div class="col-md-6">
-                        <label class="form-label small fw-semibold">Lokasi pengambilan</label>
-                        <input type="text" name="pickup_location" class="form-control form-control-sm" value="<?= e($cl['pickup_location'] ?: 'Pos Induk Lost & Found (Gedung Rektorat)') ?>">
-                      </div>
-                      <div class="col-12">
-                        <label class="form-label small fw-semibold">Catatan verifikasi (keputusan dapat diubah kapan saja)</label>
-                        <textarea name="notes" rows="2" class="form-control form-control-sm" placeholder="Catatan persetujuan atau alasan penolakan..."></textarea>
-                      </div>
-                      <div class="col-12">
-                        <div class="p-2 rounded-3 bg-light border">
-                          <label class="form-label small fw-bold text-danger mb-1"><i class="bi bi-key me-1"></i>Verifikasi Ulang Password Admin *</label>
-                          <input type="password" name="confirm_admin_password" class="form-control form-control-sm" placeholder="Masukkan password Anda" required>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                  <div class="modal-footer border-0 pt-0">
-                    <button type="button" class="btn btn-campus-secondary btn-sm" data-bs-dismiss="modal">Tutup</button>
-                    <button type="submit" name="decision" value="reject" class="btn btn-campus-danger btn-sm">Tolak Klaim</button>
-                    <button type="submit" name="decision" value="approve" class="btn btn-campus-primary btn-sm">Setujui Klaim</button>
-                  </div>
-                </form>
-              </div>
-            </div>
-          </div>
         <?php endforeach; ?>
       </tbody>
     </table>
   </div>
 </div>
+
+<?php foreach ($claims as $cl):
+  $proof = json_decode($cl['proof_of_ownership'] ?? '{}', true) ?: [];
+?>
+  <!-- Modal Periksa Klaim (di luar tabel) -->
+  <div class="modal fade" id="claimModal<?= (int) $cl['claim_id'] ?>" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+      <div class="modal-content border-0 rounded-4 overflow-hidden">
+        <div class="modal-accent-bar mt-2"></div>
+        <div class="modal-header border-0 pb-0">
+          <div>
+            <div class="small fw-bold text-uppercase text-muted" style="font-size: 11px;">CLM-<?= str_pad((string) $cl['claim_id'], 4, '0', STR_PAD_LEFT) ?> &middot; BUKTI KEPEMILIKAN</div>
+            <h5 class="font-serif-display modal-title" style="color: var(--warna-ink);"><?= e($cl['item_name']) ?></h5>
+          </div>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <form method="post">
+          <?= csrfField() ?>
+          <input type="hidden" name="claim_id" value="<?= (int) $cl['claim_id'] ?>">
+          <div class="modal-body">
+            <div class="row g-3 mb-3">
+              <div class="col-md-6">
+                <div class="p-3 rounded-3 bg-light border h-100 small">
+                  <div class="fw-bold mb-1" style="color: var(--warna-ink);">Keterangan Pengaju (<?= e($cl['claimant_name']) ?>)</div>
+                  <p class="mb-2"><?= nl2br(e($cl['claim_description'])) ?></p>
+                  <div><strong>Merek:</strong> <?= e($cl['brand'] ?: '-') ?> &middot; <strong>Warna:</strong> <?= e($cl['color'] ?: '-') ?></div>
+                  <div><strong>No. Seri:</strong> <?= e($cl['serial_number'] ?: '-') ?></div>
+                  <?php if (!empty($proof['file'])): ?>
+                    <div class="mt-2 p-2 rounded bg-white border">
+                      <i class="bi bi-file-earmark-text me-1 text-primary"></i>
+                      <strong><?= e($proof['file']) ?></strong>
+                      <?php if (!empty($proof['path'])): ?>
+                        <a href="<?= e(url($proof['path'])) ?>" target="_blank" class="ms-2 small">Buka file</a>
+                      <?php endif; ?>
+                    </div>
+                  <?php endif; ?>
+                </div>
+              </div>
+              <div class="col-md-6">
+                <div class="p-3 rounded-3 h-100 small" style="background: var(--warna-cream); border: 1px solid #f0e6c2;">
+                  <div class="fw-bold mb-1" style="color: var(--warna-ink);">Ciri Khusus Privat (Data Petugas)</div>
+                  <p class="mb-0"><?= nl2br(e($cl['private_details'] ?: 'Tidak ada catatan privat tambahan.')) ?></p>
+                </div>
+              </div>
+            </div>
+
+            <?php if (!in_array($cl['claim_status'], ['approved', 'returned'], true)): ?>
+              <div class="row g-2">
+                <div class="col-md-6">
+                  <label class="form-label small fw-semibold">Jadwal pengambilan (jika disetujui)</label>
+                  <input type="datetime-local" name="pickup_at" class="form-control form-control-sm" value="<?= e($cl['pickup_at'] ? date('Y-m-d\TH:i', strtotime($cl['pickup_at'])) : date('Y-m-d\T10:00', strtotime('+1 day'))) ?>">
+                </div>
+                <div class="col-md-6">
+                  <label class="form-label small fw-semibold">Lokasi pengambilan</label>
+                  <input type="text" name="pickup_location" class="form-control form-control-sm" value="<?= e($cl['pickup_location'] ?: 'Pos Induk Lost & Found (Gedung Rektorat)') ?>">
+                </div>
+                <div class="col-12">
+                  <label class="form-label small fw-semibold">Catatan verifikasi</label>
+                  <textarea name="notes" rows="2" class="form-control form-control-sm" placeholder="Catatan persetujuan atau alasan penolakan..."></textarea>
+                </div>
+              </div>
+            <?php endif; ?>
+          </div>
+          <div class="modal-footer border-0 pt-0">
+            <button type="button" class="btn btn-campus-secondary btn-sm" data-bs-dismiss="modal">Tutup</button>
+            <?php if (!in_array($cl['claim_status'], ['approved', 'returned'], true)): ?>
+              <button type="submit" name="decision" value="reject" class="btn btn-campus-danger btn-sm">Tolak Klaim</button>
+              <button type="submit" name="decision" value="approve" class="btn btn-campus-primary btn-sm">Setujui Klaim</button>
+            <?php endif; ?>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+<?php endforeach; ?>
 
 <?php require __DIR__ . '/../includes/footer_admin.php'; ?>

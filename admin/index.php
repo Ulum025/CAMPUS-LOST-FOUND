@@ -231,7 +231,7 @@ require __DIR__ . '/../includes/topbar_admin.php';
               <div class="small text-muted"><?= e($r['reporter_name']) ?></div>
             </td>
             <td><?= $r['report_type'] === 'lost' ? 'Hilang' : 'Ditemukan' ?></td>
-            <td><?= e($r['location']) ?></td>
+            <td><?= renderLocationChips($r['location']) ?></td>
             <td><?= e(formatTanggal($r['report_date'])) ?></td>
             <td><?= renderStatusBadge($r['status']) ?></td>
             <td>

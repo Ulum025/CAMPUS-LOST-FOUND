@@ -24,15 +24,30 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $attStmt->execute([$ip, $email]);
         $attempt = $attStmt->fetch();
 
-        $isLocked = $attempt && !empty($attempt['locked_until']) && strtotime($attempt['locked_until']) > time();
+        $isLocked = false;
+        if ($attempt && !empty($attempt['locked_until'])) {
+            if (strtotime($attempt['locked_until']) > time()) {
+                $isLocked = true;
+            } else {
+                // Masa kunci 15 detik sudah habis, reset hitungan gagal
+                $pdo->prepare('DELETE FROM login_attempts WHERE ip_address = ? AND email = ?')->execute([$ip, $email]);
+                $attempt = null;
+            }
+        }
 
         // Cek apakah email ada di tabel admins (untuk sinkronisasi kunci akun admin)
         $admStmt = $pdo->prepare('SELECT admin_id, name, email, password_hash, jabatan, admin_role, must_change_password, status, failed_login_attempts, locked_until FROM admins WHERE email = ? LIMIT 1');
         $admStmt->execute([$email]);
         $adm = $admStmt->fetch();
 
-        if ($adm && !empty($adm['locked_until']) && strtotime($adm['locked_until']) > time()) {
-            $isLocked = true;
+        if ($adm && !empty($adm['locked_until'])) {
+            if (strtotime($adm['locked_until']) > time()) {
+                $isLocked = true;
+            } else {
+                $pdo->prepare('UPDATE admins SET failed_login_attempts = 0, locked_until = NULL WHERE admin_id = ?')->execute([$adm['admin_id']]);
+                $adm['failed_login_attempts'] = 0;
+                $adm['locked_until'] = null;
+            }
         }
 
         if ($isLocked) {

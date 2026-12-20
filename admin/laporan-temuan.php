@@ -3,6 +3,18 @@ require_once __DIR__ . '/../config/app.php';
 $admin = requireAdmin();
 $pdo = getDbConnection();
 
+// Hapus laporan penemuan langsung
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['delete_found'], $_POST['report_id'])) {
+    verifyCsrfOrFail();
+    $rid = (int) $_POST['report_id'];
+    if ($rid > 0) {
+        $pdo->prepare("DELETE FROM reports WHERE report_id = ? AND report_type = 'found'")->execute([$rid]);
+        logAdminActivity($pdo, (int) $admin['admin_id'], 'DELETE_FOUND_REPORT', "Menghapus laporan penemuan #$rid.", 'report', $rid);
+        setFlash('success', "Laporan penemuan #$rid berhasil dihapus.");
+    }
+    redirect('admin/laporan-temuan.php');
+}
+
 // Tambah laporan penemuan baru (dengan maksimal 3 sudut foto)
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['create_found'])) {
     verifyCsrfOrFail();
@@ -79,6 +91,13 @@ $reports = $pdo->query("
     ORDER BY r.created_at DESC
 ")->fetchAll();
 
+// Ambil seluruh foto sudut untuk modal pratinjau
+$photosByReport = [];
+$photoRows = $pdo->query("SELECT report_id, photo_url, angle FROM report_photos ORDER BY FIELD(angle, 'front', 'back', 'side', 'detail'), photo_id ASC")->fetchAll();
+foreach ($photoRows as $pr) {
+    $photosByReport[(int) $pr['report_id']][] = $pr;
+}
+
 $pageTitle = 'Laporan Penemuan';
 require __DIR__ . '/../includes/topbar_admin.php';
 ?>
@@ -117,47 +136,90 @@ require __DIR__ . '/../includes/topbar_admin.php';
             </td>
             <td><?= e($r['finder_name'] ?: '-') ?></td>
             <td>
-              <div class="small fw-semibold"><?= e($r['location']) ?></div>
-              <div class="small text-muted"><?= e($r['storage_location'] ?: 'Pos Induk') ?></div>
+              <?= renderLocationChips($r['location']) ?>
+              <div class="small text-muted mt-1"><?= e($r['storage_location'] ?: 'Pos Induk') ?></div>
             </td>
             <td><?= e(formatTanggal($r['report_date'])) ?></td>
             <td><?= renderStatusBadge($r['status']) ?></td>
             <td>
-              <button type="button" class="btn btn-campus-mist btn-sm" data-bs-toggle="modal" data-bs-target="#previewFoundPhoto<?= (int) $r['report_id'] ?>">
-                Pratinjau
-              </button>
+              <div class="d-flex gap-1">
+                <button type="button" class="btn btn-campus-mist btn-sm" data-bs-toggle="modal" data-bs-target="#previewFoundPhoto<?= (int) $r['report_id'] ?>">
+                  <i class="bi bi-images me-1"></i> Pratinjau
+                </button>
+                <form method="post" onsubmit="return confirm('Hapus laporan penemuan ini secara permanen?');">
+                  <?= csrfField() ?>
+                  <input type="hidden" name="delete_found" value="1">
+                  <input type="hidden" name="report_id" value="<?= (int) $r['report_id'] ?>">
+                  <button type="submit" class="btn btn-campus-danger btn-sm" title="Hapus"><i class="bi bi-trash"></i></button>
+                </form>
+              </div>
             </td>
           </tr>
-
-          <!-- Modal Pratinjau Foto (sesuai Dialog 86:3733) -->
-          <div class="modal fade" id="previewFoundPhoto<?= (int) $r['report_id'] ?>" tabindex="-1" aria-hidden="true">
-            <div class="modal-dialog modal-dialog-centered">
-              <div class="modal-content border-0 rounded-4 overflow-hidden">
-                <div class="modal-accent-bar mt-2"></div>
-                <div class="modal-header border-0 pb-0">
-                  <div>
-                    <div class="small fw-bold text-uppercase text-muted" style="font-size: 11px;">LAMPIRAN &middot; <?= e($r['public_code']) ?></div>
-                    <h5 class="font-serif-display modal-title" style="color: var(--warna-ink);"><?= e($r['item_name']) ?></h5>
-                  </div>
-                  <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-                </div>
-                <div class="modal-body">
-                  <p class="small text-muted">Lampiran laporan penemuan dari <?= e($r['finder_name'] ?: 'Petugas') ?>.</p>
-                  <div class="rounded-4 overflow-hidden text-center p-2" style="background: var(--warna-mist);">
-                    <img src="<?= e(url($r['thumb_url'] ?: 'assets/images/imgFotoBotolMinum.png')) ?>" alt="<?= e($r['item_name']) ?>" class="img-fluid rounded-3" style="max-height: 300px; object-fit: contain;">
-                  </div>
-                </div>
-                <div class="modal-footer border-0 pt-0">
-                  <button type="button" class="btn btn-campus-secondary btn-sm" data-bs-dismiss="modal">Tutup pratinjau</button>
-                </div>
-              </div>
-            </div>
-          </div>
         <?php endforeach; ?>
       </tbody>
     </table>
   </div>
 </div>
+
+<?php
+$angleLabels = ['front' => 'Depan', 'back' => 'Belakang', 'side' => 'Samping', 'detail' => 'Detail'];
+foreach ($reports as $r):
+  $rPhotos = $photosByReport[(int) $r['report_id']] ?? [['photo_url' => $r['thumb_url'] ?: 'assets/images/imgFotoBotolMinum.png', 'angle' => 'front']];
+  $rid = (int) $r['report_id'];
+?>
+  <!-- Modal Pratinjau Foto (di luar tabel agar tidak ngebug) -->
+  <div class="modal fade" id="previewFoundPhoto<?= $rid ?>" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+      <div class="modal-content border-0 rounded-4 overflow-hidden shadow">
+        <div class="modal-accent-bar mt-2"></div>
+        <div class="modal-header border-0 pb-1">
+          <div>
+            <div class="d-flex align-items-center gap-2 mb-1">
+              <span class="small fw-bold text-uppercase text-muted" style="font-size: 11px;">LAMPIRAN &middot; <?= e($r['public_code']) ?></span>
+              <?= renderStatusBadge($r['status']) ?>
+            </div>
+            <h5 class="font-serif-display modal-title mb-0" style="color: var(--warna-ink);"><?= e($r['item_name']) ?></h5>
+          </div>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
+        </div>
+        <div class="modal-body pt-2 pb-4">
+          <div class="row g-3 align-items-center">
+            <div class="col-md-7">
+              <div class="rounded-4 overflow-hidden text-center p-2 border" style="background: var(--warna-mist); height: 300px; display: flex; align-items: center; justify-content: center;">
+                <img id="previewMainImg<?= $rid ?>" src="<?= e(url($rPhotos[0]['photo_url'])) ?>" alt="<?= e($r['item_name']) ?>" class="img-fluid rounded-3" style="max-height: 280px; object-fit: contain;">
+              </div>
+              <div class="d-flex justify-content-center gap-2 mt-2">
+                <?php foreach ($rPhotos as $idx => $p): ?>
+                  <button type="button" class="btn btn-campus-mist btn-sm" onclick="document.getElementById('previewMainImg<?= $rid ?>').src='<?= e(url($p['photo_url'])) ?>'">
+                    <?= e($angleLabels[$p['angle']] ?? ucfirst($p['angle'])) ?>
+                  </button>
+                <?php endforeach; ?>
+              </div>
+            </div>
+            <div class="col-md-5 small">
+              <div class="p-3 rounded-3 bg-light border mb-2">
+                <div class="text-muted">Penemu</div>
+                <div class="fw-semibold" style="color: var(--warna-ink);"><?= e($r['finder_name'] ?: 'Petugas') ?></div>
+              </div>
+              <div class="p-3 rounded-3 bg-light border mb-2">
+                <div class="text-muted">Lokasi Temuan</div>
+                <div class="fw-semibold" style="color: var(--warna-ink);"><?= e($r['location']) ?></div>
+              </div>
+              <div class="p-3 rounded-3 bg-light border mb-2">
+                <div class="text-muted">Penyimpanan</div>
+                <div class="fw-semibold" style="color: var(--warna-ink);"><?= e($r['storage_location'] ?: 'Pos Induk') ?></div>
+              </div>
+              <div class="p-3 rounded-3 bg-light border">
+                <div class="text-muted">Deskripsi</div>
+                <div><?= nl2br(e($r['description'])) ?></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+<?php endforeach; ?>
 
 <!-- Modal Catat Penemuan Baru -->
 <div class="modal fade" id="addFoundModal" tabindex="-1" aria-hidden="true">
