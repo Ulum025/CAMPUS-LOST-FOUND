@@ -14,26 +14,12 @@ function getDbConnection(): PDO
         return $pdo;
     }
 
-    $hostHeader = $_SERVER['HTTP_HOST'] ?? 'localhost';
-    $isLocal = php_sapi_name() === 'cli'
-        || str_starts_with($hostHeader, 'localhost')
-        || str_starts_with($hostHeader, '127.0.0.1');
-
-    if ($isLocal) {
-        // Konfigurasi XAMPP Lokal (Port 3307)
-        $host = getenv('DB_HOST') ?: '127.0.0.1';
-        $port = getenv('DB_PORT') ?: '3307';
-        $dbname = getenv('DB_NAME') ?: 'campus_lost_found';
-        $username = getenv('DB_USER') ?: 'root';
-        $password = getenv('DB_PASS') !== false ? getenv('DB_PASS') : '';
-    } else {
-        // Konfigurasi Hosting InfinityFree
-        $host = getenv('DB_HOST') ?: 'sql211.infinityfree.com';
-        $port = getenv('DB_PORT') ?: '3306';
-        $dbname = getenv('DB_NAME') ?: 'if0_43732945_campus_lost_found';
-        $username = getenv('DB_USER') ?: 'if0_43732945';
-        $password = getenv('DB_PASS') !== false ? getenv('DB_PASS') : 'MASUKKAN_PASSWORD_MYSQL';
-    }
+    // Default mengarah ke MariaDB XAMPP lokal (port 3307), bisa ditimpa lewat environment variable
+    $host = getenv('DB_HOST') ?: '127.0.0.1';
+    $port = getenv('DB_PORT') ?: '3307';
+    $dbname = getenv('DB_NAME') ?: 'campus_lost_found';
+    $username = getenv('DB_USER') ?: 'root';
+    $password = getenv('DB_PASS') !== false ? getenv('DB_PASS') : '';
 
     $dsn = sprintf(
         'mysql:host=%s;port=%s;dbname=%s;charset=utf8mb4',
