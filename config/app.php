@@ -518,3 +518,30 @@ function handlePhotoUpload(array $file, string $subDir = 'reports'): ?string
     }
     return null;
 }
+
+/**
+ * Baca path foto serah terima dan dokumen identitas dari kolom handover_photo
+ * (mendukung format JSON baru maupun string path lama).
+ */
+function parseHandoverPhotos(?string $raw): array
+{
+    $raw = trim((string) $raw);
+    if ($raw === '') {
+        return ['handover_photo' => null, 'identity_photo' => null];
+    }
+    if (str_starts_with($raw, '{')) {
+        $decoded = json_decode($raw, true);
+        if (is_array($decoded)) {
+            return [
+                'handover_photo' => $decoded['handover_photo'] ?? null,
+                'identity_photo' => $decoded['identity_photo'] ?? null,
+            ];
+        }
+    }
+    return ['handover_photo' => $raw, 'identity_photo' => null];
+}
+
+function handoverDocUrl(int $handoverId, string $type = 'handover'): string
+{
+    return url('lihat-dokumen.php?id=' . $handoverId . '&type=' . ($type === 'identity' ? 'identity' : 'handover'));
+}

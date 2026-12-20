@@ -155,7 +155,7 @@ require __DIR__ . '/../includes/topbar_admin.php';
               <td><?= e(date('d M Y, H:i', strtotime($rec['handover_date']))) ?></td>
               <td><?= e($rec['admin_name']) ?></td>
               <td>
-                <img src="<?= e(url($rec['handover_photo'])) ?>" alt="Bukti" class="rounded-2 border" style="width: 48px; height: 48px; object-fit: cover;">
+                <img src="<?= e(handoverDocUrl((int) $rec['id'], 'handover')) ?>" alt="Bukti" class="rounded-2 border" style="width: 48px; height: 48px; object-fit: cover;">
               </td>
               <td><?= renderStatusBadge($rec['status']) ?></td>
               <td>
@@ -171,9 +171,13 @@ require __DIR__ . '/../includes/topbar_admin.php';
   <?php endif; ?>
 </div>
 
-<?php foreach ($records as $rec): ?>
+<?php foreach ($records as $rec):
+  $recId = (int) $rec['id'];
+  $recPhotos = parseHandoverPhotos($rec['handover_photo']);
+  $recIdExt = $recPhotos['identity_photo'] ? strtolower(pathinfo($recPhotos['identity_photo'], PATHINFO_EXTENSION)) : '';
+?>
   <!-- Modal Detail Laporan Serah Terima -->
-  <div class="modal fade" id="handoverDetailModal<?= (int) $rec['id'] ?>" tabindex="-1" aria-hidden="true">
+  <div class="modal fade" id="handoverDetailModal<?= $recId ?>" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-lg modal-dialog-centered">
       <div class="modal-content border-0 rounded-4 overflow-hidden shadow">
         <div class="modal-accent-bar mt-2" style="background: #1CBDB3;"></div>
@@ -190,10 +194,28 @@ require __DIR__ . '/../includes/topbar_admin.php';
         <div class="modal-body pt-2 pb-4">
           <div class="row g-3">
             <div class="col-md-6">
-              <div class="rounded-4 border overflow-hidden text-center p-2" style="background: var(--warna-mist);">
-                <img src="<?= e(url($rec['handover_photo'])) ?>" alt="Foto dokumentasi serah terima" class="img-fluid rounded-3" style="max-height: 300px; object-fit: contain;">
+              <div class="small fw-semibold mb-1" style="color: var(--warna-ink);">Foto Pemilik Memegang Barang</div>
+              <div class="rounded-4 border overflow-hidden text-center p-2 mb-3" style="background: var(--warna-mist);">
+                <a href="<?= e(handoverDocUrl($recId, 'handover')) ?>" target="_blank" rel="noopener">
+                  <img src="<?= e(handoverDocUrl($recId, 'handover')) ?>" alt="Foto dokumentasi serah terima" class="img-fluid rounded-3" style="max-height: 220px; object-fit: contain;">
+                </a>
               </div>
-              <div class="text-center small text-muted mt-2">Foto Dokumentasi Serah Terima</div>
+              <div class="small fw-semibold mb-1" style="color: var(--warna-ink);">Dokumen Identitas (<?= e($rec['identity_type']) ?>)</div>
+              <div class="rounded-4 border overflow-hidden text-center p-2" style="background: var(--warna-mist); min-height: 110px; display:flex; align-items:center; justify-content:center;">
+                <?php if ($recPhotos['identity_photo']): ?>
+                  <?php if ($recIdExt === 'pdf'): ?>
+                    <a href="<?= e(handoverDocUrl($recId, 'identity')) ?>" target="_blank" rel="noopener" class="btn btn-campus-secondary btn-sm">
+                      <i class="bi bi-file-earmark-pdf-fill text-danger me-1"></i> Buka <?= e($rec['identity_type']) ?> (PDF)
+                    </a>
+                  <?php else: ?>
+                    <a href="<?= e(handoverDocUrl($recId, 'identity')) ?>" target="_blank" rel="noopener">
+                      <img src="<?= e(handoverDocUrl($recId, 'identity')) ?>" alt="Dokumen identitas" class="img-fluid rounded-3" style="max-height: 180px; object-fit: contain;">
+                    </a>
+                  <?php endif; ?>
+                <?php else: ?>
+                  <span class="small text-muted">Dokumen identitas belum dilampirkan</span>
+                <?php endif; ?>
+              </div>
             </div>
             <div class="col-md-6 small d-flex flex-column gap-2">
               <div class="p-2 px-3 rounded-3 bg-light border">

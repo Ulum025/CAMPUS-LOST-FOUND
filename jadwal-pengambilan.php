@@ -5,10 +5,13 @@ $pdo = getDbConnection();
 
 $stmt = $pdo->prepare("
     SELECT cl.*, r.item_name, r.public_code, r.storage_location,
-           hr.handover_date, hr.identity_type
+           hr.id AS handover_id, hr.handover_date, hr.identity_type,
+           hr.handover_photo, hr.admin_notes AS handover_notes,
+           a.name AS handover_admin_name
     FROM claims cl
     JOIN reports r ON r.report_id = cl.report_id
     LEFT JOIN handover_records hr ON hr.claim_id = cl.claim_id
+    LEFT JOIN admins a ON a.admin_id = hr.admin_id
     WHERE cl.user_id = ? AND cl.claim_status IN ('approved', 'returned')
     ORDER BY cl.pickup_at DESC, cl.created_at DESC
 ");
@@ -51,6 +54,48 @@ require __DIR__ . '/includes/header_student.php';
                   <div class="text-success fw-semibold mt-1"><i class="bi bi-check-circle me-1"></i>Barang telah dikembalikan pada <?= e(formatTanggal($s['handover_date'] ?: $s['returned_at'])) ?><?= !empty($s['identity_type']) ? ' (Verifikasi ' . e($s['identity_type']) . ')' : '' ?></div>
                 <?php endif; ?>
               </div>
+
+              <?php if (!empty($s['handover_id'])):
+                $sHid = (int) $s['handover_id'];
+                $sPhotos = parseHandoverPhotos($s['handover_photo']);
+                $sIdExt = $sPhotos['identity_photo'] ? strtolower(pathinfo($sPhotos['identity_photo'], PATHINFO_EXTENSION)) : '';
+              ?>
+                <div class="mt-3 pt-3 border-top">
+                  <div class="small fw-semibold mb-2" style="color: var(--warna-ink);">
+                    <i class="bi bi-file-earmark-check me-1 text-primary"></i>Dokumentasi Serah Terima
+                  </div>
+                  <div class="row g-2 align-items-start">
+                    <?php if ($sPhotos['handover_photo']): ?>
+                      <div class="col-6">
+                        <a href="<?= e(handoverDocUrl($sHid, 'handover')) ?>" target="_blank" rel="noopener" class="d-block border rounded-3 bg-white p-1 text-center text-decoration-none">
+                          <img src="<?= e(handoverDocUrl($sHid, 'handover')) ?>" alt="Foto serah terima" class="img-fluid rounded-2" style="max-height: 110px; object-fit: cover;">
+                          <div class="small text-muted mt-1" style="font-size: 11px;">Foto Serah Terima</div>
+                        </a>
+                      </div>
+                    <?php endif; ?>
+                    <?php if ($sPhotos['identity_photo']): ?>
+                      <div class="col-6">
+                        <a href="<?= e(handoverDocUrl($sHid, 'identity')) ?>" target="_blank" rel="noopener" class="d-block border rounded-3 bg-white p-2 text-center text-decoration-none">
+                          <?php if ($sIdExt === 'pdf'): ?>
+                            <i class="bi bi-file-earmark-pdf-fill text-danger fs-2 d-block"></i>
+                          <?php else: ?>
+                            <img src="<?= e(handoverDocUrl($sHid, 'identity')) ?>" alt="Dokumen identitas" class="img-fluid rounded-2" style="max-height: 110px; object-fit: cover;">
+                          <?php endif; ?>
+                          <div class="small text-muted mt-1" style="font-size: 11px;">Identitas (<?= e($s['identity_type']) ?>)</div>
+                        </a>
+                      </div>
+                    <?php endif; ?>
+                  </div>
+                  <div class="small text-muted mt-2">
+                    <?php if (!empty($s['handover_admin_name'])): ?>
+                      <div><strong>Diserahkan oleh:</strong> <?= e($s['handover_admin_name']) ?></div>
+                    <?php endif; ?>
+                    <?php if (!empty($s['handover_notes'])): ?>
+                      <div><strong>Catatan:</strong> <?= e($s['handover_notes']) ?></div>
+                    <?php endif; ?>
+                  </div>
+                </div>
+              <?php endif; ?>
             </div>
           </div>
         <?php endforeach; ?>

@@ -7,6 +7,17 @@ $pdo = getDbConnection();
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['confirm_handover'], $_POST['claim_id'])) {
     verifyCsrfOrFail();
     $cid = (int) $_POST['claim_id'];
+
+    // Wajib verifikasi ulang password admin sebelum menyimpan serah terima
+    requireAdminReauthOrRedirect(
+        $pdo,
+        $admin,
+        'admin/pengembalian.php',
+        "Gagal verifikasi ulang password admin saat memproses serah terima klaim #$cid.",
+        'claim',
+        $cid
+    );
+
     $identityType = ($_POST['identity_type'] ?? '') === 'KTP' ? 'KTP' : 'KTM';
     $identityVerified = isset($_POST['identity_verified']) ? 1 : 0;
     $handoverDateRaw = trim($_POST['handover_date'] ?? '');
@@ -47,19 +58,60 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['confirm_handover'], $
         redirect('admin/pengembalian.php');
     }
 
-    // Validasi wajib unggah foto bukti serah terima
-    $photoPath = null;
-    if (!empty($_FILES['handover_photo']['name'])) {
-        $ext = strtolower(pathinfo($_FILES['handover_photo']['name'], PATHINFO_EXTENSION));
-        if (in_array($ext, ['jpg', 'jpeg', 'png', 'webp'], true)) {
-            $photoPath = handlePhotoUpload($_FILES['handover_photo'], 'handovers');
+    $maxBytes = 5 * 1024 * 1024;
+
+    // Validasi wajib upload dokumen KTM/KTP (gambar atau PDF, maks. 5 MB)
+    $identityPath = null;
+    $idErr = $_FILES['identity_photo']['error'] ?? UPLOAD_ERR_NO_FILE;
+    if (!empty($_FILES['identity_photo']['name']) && $idErr === UPLOAD_ERR_OK) {
+        $idExt = strtolower(pathinfo($_FILES['identity_photo']['name'], PATHINFO_EXTENSION));
+        $idSize = (int) ($_FILES['identity_photo']['size'] ?? 0);
+        if (!in_array($idExt, ['jpg', 'jpeg', 'png', 'webp', 'pdf'], true)) {
+            setFlash('danger', 'Format file KTM/KTP tidak didukung. Gunakan JPG, JPEG, PNG, WEBP, atau PDF.');
+            redirect('admin/pengembalian.php');
         }
+        if ($idSize > $maxBytes) {
+            setFlash('danger', 'Ukuran file KTM/KTP maksimal 5 MB.');
+            redirect('admin/pengembalian.php');
+        }
+        $identityPath = handlePhotoUpload($_FILES['identity_photo'], 'handovers');
+    }
+
+    if (!$identityPath) {
+        setFlash('danger', 'Dokumen KTM/KTP wajib diunggah.');
+        redirect('admin/pengembalian.php');
+    }
+
+    // Validasi wajib upload foto pemilik sedang memegang barang (gambar, maks. 5 MB)
+    $photoPath = null;
+    $phErr = $_FILES['handover_photo']['error'] ?? UPLOAD_ERR_NO_FILE;
+    if (!empty($_FILES['handover_photo']['name']) && $phErr === UPLOAD_ERR_OK) {
+        $phExt = strtolower(pathinfo($_FILES['handover_photo']['name'], PATHINFO_EXTENSION));
+        $phSize = (int) ($_FILES['handover_photo']['size'] ?? 0);
+        if (!in_array($phExt, ['jpg', 'jpeg', 'png', 'webp'], true)) {
+            @unlink(__DIR__ . '/../' . $identityPath);
+            setFlash('danger', 'Format foto serah terima tidak didukung. Gunakan JPG, JPEG, PNG, atau WEBP.');
+            redirect('admin/pengembalian.php');
+        }
+        if ($phSize > $maxBytes) {
+            @unlink(__DIR__ . '/../' . $identityPath);
+            setFlash('danger', 'Ukuran foto serah terima maksimal 5 MB.');
+            redirect('admin/pengembalian.php');
+        }
+        $photoPath = handlePhotoUpload($_FILES['handover_photo'], 'handovers');
     }
 
     if (!$photoPath) {
-        setFlash('danger', 'Foto dokumentasi serah terima wajib diunggah (format JPG, JPEG, PNG, atau WEBP).');
+        @unlink(__DIR__ . '/../' . $identityPath);
+        setFlash('danger', 'Foto pemilik sedang memegang barang wajib diunggah.');
         redirect('admin/pengembalian.php');
     }
+
+    // Simpan kedua path ke kolom handover_photo yang sudah ada dalam format JSON
+    $storedPhotoValue = json_encode([
+        'handover_photo' => $photoPath,
+        'identity_photo' => $identityPath,
+    ], JSON_UNESCAPED_UNICODE);
 
     try {
         $pdo->beginTransaction();
@@ -77,7 +129,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['confirm_handover'], $
             $identityType,
             $identityVerified,
             $handoverDate,
-            $photoPath,
+            $storedPhotoValue,
             $adminNotes !== '' ? $adminNotes : null,
         ]);
         $handoverId = (int) $pdo->lastInsertId();
@@ -93,10 +145,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['confirm_handover'], $
             $pdo,
             (int) $admin['admin_id'],
             'HANDOVER_ITEM',
-            "Menyerahkan barang {$cl['public_code']} ({$cl['item_name']}) kepada {$cl['owner_name']} (NIM: {$cl['nim']}) dengan bukti foto #$handoverId.",
+            "Menyerahkan barang {$cl['public_code']} ({$cl['item_name']}) kepada {$cl['owner_name']} (NIM: {$cl['nim']}) dengan bukti KTM/KTP & foto serah terima #$handoverId.",
             'handover',
             $handoverId
         );
+
         $wasAlreadyReturned = $cl['claim_status'] === 'returned';
         if (!$wasAlreadyReturned) {
             addNotification(
@@ -110,13 +163,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['confirm_handover'], $
         setFlash(
             'success',
             $wasAlreadyReturned
-                ? "Foto dokumentasi serah terima {$cl['public_code']} berhasil ditambahkan ke Riwayat Pengembalian."
+                ? "Dokumentasi serah terima {$cl['public_code']} berhasil ditambahkan."
                 : "Serah terima barang {$cl['public_code']} berhasil didokumentasikan dan status diubah menjadi Dikembalikan."
         );
     } catch (Throwable $e) {
         if ($pdo->inTransaction()) {
             $pdo->rollBack();
         }
+        @unlink(__DIR__ . '/../' . $identityPath);
+        @unlink(__DIR__ . '/../' . $photoPath);
         error_log('[Handover Error] ' . $e->getMessage());
         setFlash('danger', 'Gagal menyimpan laporan serah terima. Pastikan klaim belum pernah diproses.');
     }
@@ -127,13 +182,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['confirm_handover'], $
 // Daftar klaim yang menunggu pengambilan (approved) dan yang sudah dikembalikan
 $returns = $pdo->query("
     SELECT cl.*, r.item_name, r.public_code, r.storage_location, c.category_name,
-           u.name AS owner_name, u.nim AS owner_nim,
-           hr.id AS handover_id, hr.handover_photo, hr.handover_date
+           u.name AS owner_name, u.nim AS owner_nim, u.email AS owner_email,
+           hr.id AS handover_id, hr.handover_photo, hr.handover_date, hr.identity_type,
+           hr.admin_notes, hr.status AS handover_status,
+           a.name AS handover_admin_name, a.jabatan AS handover_admin_jabatan
     FROM claims cl
     JOIN reports r ON r.report_id = cl.report_id
     JOIN categories c ON c.category_id = r.category_id
     JOIN users u ON u.user_id = cl.user_id
     LEFT JOIN handover_records hr ON hr.claim_id = cl.claim_id
+    LEFT JOIN admins a ON a.admin_id = hr.admin_id
     WHERE cl.claim_status IN ('approved', 'returned')
     ORDER BY FIELD(cl.claim_status, 'approved', 'returned'), cl.pickup_at DESC
 ")->fetchAll();
@@ -145,7 +203,7 @@ require __DIR__ . '/../includes/topbar_admin.php';
 <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4 animate-fade-up">
   <div>
     <h1 class="font-serif-display h3 mb-0" style="color: #2F3185;">Pengembalian &amp; Serah Terima</h1>
-    <div class="small text-muted">Verifikasi identitas asli (KTM/KTP) dan unggah foto dokumentasi sebelum menyerahkan barang.</div>
+    <div class="small text-muted">Unggah dokumen KTM/KTP, foto pemilik memegang barang, dan verifikasi ulang password admin sebelum menyelesaikan serah terima.</div>
   </div>
   <a href="<?= e(url('admin/riwayat-pengembalian.php')) ?>" class="btn btn-campus-secondary btn-sm">
     <i class="bi bi-clock-history me-1"></i> Riwayat Pengembalian
@@ -201,9 +259,9 @@ require __DIR__ . '/../includes/topbar_admin.php';
                     <i class="bi bi-camera me-1"></i> Upload Foto Bukti
                   </button>
                 <?php else: ?>
-                  <a href="<?= e(url('admin/riwayat-pengembalian.php?q=' . urlencode($ret['public_code']))) ?>" class="btn btn-sm" style="background:#1CBDB322; color:#126B65; font-weight:600; border-radius:9px;">
-                    <i class="bi bi-check-circle me-1"></i> Lihat Bukti
-                  </a>
+                  <button type="button" class="btn btn-sm" style="background:#1CBDB322; color:#126B65; font-weight:600; border-radius:9px;" data-bs-toggle="modal" data-bs-target="#handoverViewModal<?= (int) $ret['handover_id'] ?>">
+                    <i class="bi bi-check-circle me-1"></i> Lihat Dokumentasi
+                  </button>
                 <?php endif; ?>
               </td>
             </tr>
@@ -215,8 +273,8 @@ require __DIR__ . '/../includes/topbar_admin.php';
 </div>
 
 <?php foreach ($returns as $ret):
-  if (!empty($ret['handover_id'])) continue;
   $cid = (int) $ret['claim_id'];
+  if (empty($ret['handover_id'])):
 ?>
   <!-- Modal Formulir Dokumentasi Serah Terima -->
   <div class="modal fade" id="handoverModal<?= $cid ?>" tabindex="-1" aria-hidden="true">
@@ -230,7 +288,7 @@ require __DIR__ . '/../includes/topbar_admin.php';
           </div>
           <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
         </div>
-        <form id="handoverForm<?= $cid ?>" method="post" enctype="multipart/form-data" onsubmit="return confirm('Konfirmasi serah terima barang <?= e(addslashes($ret['item_name'])) ?> kepada <?= e(addslashes($ret['owner_name'])) ?>? Status barang akan berubah menjadi Dikembalikan dan tidak dapat diklaim lagi.');">
+        <form id="handoverForm<?= $cid ?>" method="post" enctype="multipart/form-data" onsubmit="return confirm('Konfirmasi serah terima barang <?= e(addslashes($ret['item_name'])) ?> kepada <?= e(addslashes($ret['owner_name'])) ?>? Status barang akan berubah menjadi Dikembalikan.');">
           <?= csrfField() ?>
           <input type="hidden" name="confirm_handover" value="1">
           <input type="hidden" name="claim_id" value="<?= $cid ?>">
@@ -263,35 +321,47 @@ require __DIR__ . '/../includes/topbar_admin.php';
               </div>
             </div>
 
-            <!-- Pemeriksaan identitas & dokumentasi foto -->
-            <div class="row g-3">
+            <!-- Upload KTM/KTP & foto pemilik memegang barang -->
+            <div class="row g-3 mb-3">
               <div class="col-md-6">
                 <label class="form-label small fw-semibold">Jenis identitas yang diperiksa *</label>
-                <select name="identity_type" class="form-select form-select-sm" required>
+                <select name="identity_type" class="form-select form-select-sm mb-2" required>
                   <option value="KTM">KTM (Kartu Tanda Mahasiswa)</option>
                   <option value="KTP">KTP (Kartu Tanda Penduduk)</option>
                 </select>
+                <label class="form-label small fw-semibold">Upload foto / scan KTM atau KTP *</label>
+                <input type="file" name="identity_photo" class="form-control form-control-sm mb-2" accept=".jpg,.jpeg,.png,.webp,.pdf" required onchange="previewHandoverFile(this, 'identityPreview<?= $cid ?>')">
+                <div class="rounded-3 border text-center p-2 d-flex align-items-center justify-content-center" style="background: var(--warna-mist); height: 120px;">
+                  <img id="identityPreview<?= $cid ?>" src="" alt="Preview KTM/KTP" class="img-fluid rounded-2 d-none" style="max-height: 104px; object-fit: contain;">
+                  <span id="identityPreview<?= $cid ?>Text" class="small text-muted"><i class="bi bi-card-heading fs-4 d-block mb-1"></i>Pratinjau KTM/KTP</span>
+                </div>
                 <div class="form-check mt-2 p-2 ps-4 rounded-3 border" style="background: #FFBB0018; border-color: #FFBB0066 !important;">
                   <input class="form-check-input" type="checkbox" name="identity_verified" id="idVerified<?= $cid ?>" value="1" required>
                   <label class="form-check-label small fw-semibold" for="idVerified<?= $cid ?>" style="color: #805B00;">
                     Identitas asli sesuai dengan data pengaju klaim
                   </label>
                 </div>
-                <div class="mt-3">
-                  <label class="form-label small fw-semibold">Catatan tambahan admin (opsional)</label>
-                  <textarea name="admin_notes" rows="2" class="form-control form-control-sm" placeholder="Contoh: Barang diterima dalam kondisi lengkap dan baik."></textarea>
-                </div>
               </div>
 
               <div class="col-md-6">
-                <label class="form-label small fw-semibold">Upload foto dokumentasi serah terima *</label>
+                <label class="form-label small fw-semibold">Upload foto pemilik memegang barang *</label>
                 <input type="file" name="handover_photo" class="form-control form-control-sm mb-2" accept=".jpg,.jpeg,.png,.webp" required onchange="previewHandoverFile(this, 'handoverPreview<?= $cid ?>')">
-                <div class="rounded-3 border text-center p-2 d-flex align-items-center justify-content-center" style="background: var(--warna-mist); height: 150px;">
-                  <img id="handoverPreview<?= $cid ?>" src="" alt="Preview foto serah terima" class="img-fluid rounded-2 d-none" style="max-height: 134px; object-fit: contain;">
-                  <span id="handoverPreview<?= $cid ?>Text" class="small text-muted"><i class="bi bi-image fs-4 d-block mb-1"></i>Pratinjau foto akan muncul di sini</span>
+                <div class="rounded-3 border text-center p-2 d-flex align-items-center justify-content-center" style="background: var(--warna-mist); height: 120px;">
+                  <img id="handoverPreview<?= $cid ?>" src="" alt="Preview foto serah terima" class="img-fluid rounded-2 d-none" style="max-height: 104px; object-fit: contain;">
+                  <span id="handoverPreview<?= $cid ?>Text" class="small text-muted"><i class="bi bi-image fs-4 d-block mb-1"></i>Pratinjau foto serah terima</span>
                 </div>
-                <div class="text-muted mt-1" style="font-size: 11px;">Foto memperlihatkan penerima, barang, dan proses penyerahan.</div>
+                <div class="text-muted mt-1 mb-2" style="font-size: 11px;">Foto wajib memperlihatkan pemilik memegang barang (JPG/PNG/WEBP, maks. 5 MB).</div>
+                <label class="form-label small fw-semibold">Catatan serah terima (opsional)</label>
+                <textarea name="admin_notes" rows="2" class="form-control form-control-sm" placeholder="Contoh: Barang diterima dalam kondisi lengkap dan baik."></textarea>
               </div>
+            </div>
+
+            <!-- Verifikasi ulang password admin -->
+            <div class="p-3 rounded-3 bg-light border">
+              <label class="form-label small fw-bold text-danger mb-1">
+                <i class="bi bi-shield-lock me-1"></i>Verifikasi Ulang Password Admin *
+              </label>
+              <input type="password" name="confirm_admin_password" class="form-control form-control-sm" placeholder="Masukkan password akun admin Anda untuk mengonfirmasi" required>
             </div>
           </div>
           <div class="modal-footer border-0 pt-0">
@@ -304,20 +374,121 @@ require __DIR__ . '/../includes/topbar_admin.php';
       </div>
     </div>
   </div>
-<?php endforeach; ?>
+<?php else:
+  $hid = (int) $ret['handover_id'];
+  $hPhotos = parseHandoverPhotos($ret['handover_photo']);
+  $idExt = $hPhotos['identity_photo'] ? strtolower(pathinfo($hPhotos['identity_photo'], PATHINFO_EXTENSION)) : '';
+?>
+  <!-- Modal Dokumentasi Serah Terima Tersimpan -->
+  <div class="modal fade" id="handoverViewModal<?= $hid ?>" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+      <div class="modal-content border-0 rounded-4 overflow-hidden shadow">
+        <div class="modal-accent-bar mt-2" style="background: #1CBDB3;"></div>
+        <div class="modal-header border-0 pb-1">
+          <div>
+            <div class="d-flex align-items-center gap-2 mb-1">
+              <span class="small fw-bold text-uppercase text-muted" style="font-size: 11px;">DOKUMENTASI SERAH TERIMA &middot; <?= e($ret['public_code']) ?></span>
+              <?= renderStatusBadge('returned') ?>
+            </div>
+            <h5 class="font-serif-display modal-title mb-0" style="color: #2F3185;"><?= e($ret['item_name']) ?></h5>
+          </div>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
+        </div>
+        <div class="modal-body pt-2 pb-4">
+          <div class="row g-3 mb-3">
+            <div class="col-md-6">
+              <div class="small fw-semibold mb-1" style="color: var(--warna-ink);">Foto Pemilik Memegang Barang</div>
+              <div class="rounded-4 border overflow-hidden text-center p-2" style="background: var(--warna-mist); min-height: 200px; display:flex; align-items:center; justify-content:center;">
+                <?php if ($hPhotos['handover_photo']): ?>
+                  <a href="<?= e(handoverDocUrl($hid, 'handover')) ?>" target="_blank" rel="noopener">
+                    <img src="<?= e(handoverDocUrl($hid, 'handover')) ?>" alt="Foto serah terima" class="img-fluid rounded-3" style="max-height: 220px; object-fit: contain;">
+                  </a>
+                <?php else: ?>
+                  <span class="small text-muted">Tidak tersedia</span>
+                <?php endif; ?>
+              </div>
+            </div>
+            <div class="col-md-6">
+              <div class="small fw-semibold mb-1" style="color: var(--warna-ink);">Dokumen Identitas (<?= e($ret['identity_type']) ?>)</div>
+              <div class="rounded-4 border overflow-hidden text-center p-2" style="background: var(--warna-mist); min-height: 200px; display:flex; align-items:center; justify-content:center;">
+                <?php if ($hPhotos['identity_photo']): ?>
+                  <?php if ($idExt === 'pdf'): ?>
+                    <a href="<?= e(handoverDocUrl($hid, 'identity')) ?>" target="_blank" rel="noopener" class="btn btn-campus-secondary btn-sm">
+                      <i class="bi bi-file-earmark-pdf-fill text-danger me-1"></i> Buka File <?= e($ret['identity_type']) ?> (PDF)
+                    </a>
+                  <?php else: ?>
+                    <a href="<?= e(handoverDocUrl($hid, 'identity')) ?>" target="_blank" rel="noopener">
+                      <img src="<?= e(handoverDocUrl($hid, 'identity')) ?>" alt="Dokumen identitas" class="img-fluid rounded-3" style="max-height: 220px; object-fit: contain;">
+                    </a>
+                  <?php endif; ?>
+                <?php else: ?>
+                  <span class="small text-muted">Dokumen identitas belum dilampirkan</span>
+                <?php endif; ?>
+              </div>
+            </div>
+          </div>
+
+          <div class="row g-2 small">
+            <div class="col-md-4">
+              <div class="p-2 px-3 rounded-3 bg-light border h-100">
+                <div class="text-muted">Penerima</div>
+                <div class="fw-semibold"><?= e($ret['owner_name']) ?> (<?= e($ret['owner_nim'] ?: '-') ?>)</div>
+              </div>
+            </div>
+            <div class="col-md-4">
+              <div class="p-2 px-3 rounded-3 bg-light border h-100">
+                <div class="text-muted">Waktu Serah Terima</div>
+                <div class="fw-semibold"><?= e(date('d M Y, H:i', strtotime($ret['handover_date']))) ?> WIB</div>
+              </div>
+            </div>
+            <div class="col-md-4">
+              <div class="p-2 px-3 rounded-3 bg-light border h-100">
+                <div class="text-muted">Admin Bertugas</div>
+                <div class="fw-semibold"><?= e($ret['handover_admin_name'] ?: '-') ?></div>
+              </div>
+            </div>
+            <?php if (!empty($ret['admin_notes'])): ?>
+              <div class="col-12">
+                <div class="p-2 px-3 rounded-3 bg-light border">
+                  <div class="text-muted">Catatan Serah Terima</div>
+                  <div><?= nl2br(e($ret['admin_notes'])) ?></div>
+                </div>
+              </div>
+            <?php endif; ?>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+<?php endif; endforeach; ?>
 
 <script>
 function previewHandoverFile(input, imgId) {
   const img = document.getElementById(imgId);
   const placeholder = document.getElementById(imgId + 'Text');
-  if (!img || !input.files || !input.files[0]) return;
-  const reader = new FileReader();
-  reader.onload = (e) => {
-    img.src = e.target.result;
-    img.classList.remove('d-none');
-    if (placeholder) placeholder.classList.add('d-none');
-  };
-  reader.readAsDataURL(input.files[0]);
+  if (!img || !placeholder) return;
+  const file = input.files && input.files[0];
+  if (!file) {
+    img.src = '';
+    img.classList.add('d-none');
+    placeholder.classList.remove('d-none');
+    return;
+  }
+  if (file.type.startsWith('image/')) {
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      img.src = e.target.result;
+      img.classList.remove('d-none');
+      placeholder.classList.add('d-none');
+    };
+    reader.readAsDataURL(file);
+  } else {
+    img.src = '';
+    img.classList.add('d-none');
+    placeholder.classList.remove('d-none');
+    const safeName = file.name.replace(/[<>&"]/g, '');
+    placeholder.innerHTML = '<i class="bi bi-file-earmark-pdf-fill text-danger fs-3 d-block mb-1"></i><strong>' + safeName + '</strong>';
+  }
 }
 </script>
 

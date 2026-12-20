@@ -170,13 +170,13 @@ require __DIR__ . '/includes/header_student.php';
                 <textarea name="claim_description" rows="3" class="form-control" placeholder="Sebutkan isi di dalam barang, goresan unik, atau ciri khusus yang hanya diketahui pemilik..." required></textarea>
               </div>
               <div class="col-12">
-                <label class="form-label small fw-semibold">Unggah file bukti / nota kepemilikan (JPG, PNG, WEBP, atau PDF &middot; maks. 5 MB)</label>
+                <label class="form-label small fw-semibold">Upload nota pembelian (opsional)</label>
                 <div class="p-3 rounded-3 border bg-light">
                   <div class="row g-3 align-items-center">
                     <div class="col-md-7">
                       <input type="file" name="proof_file" id="proofFileInput" class="form-control" accept=".jpg,.jpeg,.png,.webp,.pdf" onchange="previewClaimProof(this)">
                       <div class="small text-muted mt-1">
-                        <i class="bi bi-paperclip me-1"></i>Lampirkan nota pembelian, foto barang saat masih dimiliki, atau foto KTM/identitas pendukung.
+                        <i class="bi bi-paperclip me-1"></i>Bukti pendukung kepemilikan barang (nota pembelian, foto barang, atau KTM) &middot; JPG, PNG, WEBP, PDF maks. 5 MB.
                       </div>
                     </div>
                     <div class="col-md-5">
