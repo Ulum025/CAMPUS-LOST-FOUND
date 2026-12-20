@@ -124,32 +124,44 @@ require __DIR__ . '/../includes/topbar_admin.php';
                   <p class="mb-2"><?= nl2br(e($cl['claim_description'])) ?></p>
                   <div><strong>Merek:</strong> <?= e($cl['brand'] ?: '-') ?> &middot; <strong>Warna:</strong> <?= e($cl['color'] ?: '-') ?></div>
                   <div><strong>No. Seri:</strong> <?= e($cl['serial_number'] ?: '-') ?></div>
-                  <?php if (!empty($proof['file']) || !empty($proof['note'])): ?>
-                    <div class="mt-2 p-2 rounded bg-white border">
-                      <div class="fw-semibold small mb-1" style="color: var(--warna-ink);">
-                        <i class="bi bi-paperclip me-1 text-primary"></i>Bukti / Nota Pengaju
-                      </div>
-                      <?php if (!empty($proof['path'])):
-                        $proofExt = strtolower(pathinfo($proof['path'], PATHINFO_EXTENSION));
-                        $isProofImg = in_array($proofExt, ['jpg', 'jpeg', 'png', 'webp'], true);
-                      ?>
-                        <?php if ($isProofImg): ?>
-                          <a href="<?= e(url($proof['path'])) ?>" target="_blank" rel="noopener" class="d-block mb-1">
-                            <img src="<?= e(url($proof['path'])) ?>" alt="Bukti klaim" class="img-fluid rounded border" style="max-height: 150px; object-fit: contain; background: #f8fafc;">
-                          </a>
-                        <?php endif; ?>
-                        <div class="d-flex flex-wrap align-items-center justify-content-between gap-1">
-                          <span class="small text-truncate"><?= e($proof['file'] ?: basename($proof['path'])) ?><?= !empty($proof['size']) ? ' (' . e($proof['size']) . ')' : '' ?></span>
-                          <a href="<?= e(url($proof['path'])) ?>" target="_blank" rel="noopener" class="btn btn-campus-mist btn-sm py-0 px-2" style="font-size: 11.5px;">
-                            <?= $isProofImg ? 'Buka penuh' : 'Buka PDF' ?>
-                          </a>
+                  <?php if (!empty($proof['file']) || !empty($proof['note'])):
+                    $hasProofPath = !empty($proof['path']);
+                    $proofUrl = $hasProofPath ? url($proof['path']) : '';
+                    $proofDisplayName = $proof['file'] ?: ($hasProofPath ? basename($proof['path']) : '');
+                    $proofLabel = $proofDisplayName . (!empty($proof['size']) ? ' (' . $proof['size'] . ')' : '');
+                  ?>
+                    <div class="mt-2 p-2 px-3 rounded-3 bg-white border d-flex flex-wrap align-items-center justify-content-between gap-2">
+                      <div class="min-w-0 flex-grow-1">
+                        <div class="fw-bold small d-flex align-items-center gap-1" style="color: #173b63;">
+                          <i class="bi bi-paperclip text-primary"></i>
+                          <span>Bukti / Nota Pengaju</span>
                         </div>
-                      <?php elseif (!empty($proof['file'])): ?>
-                        <div class="small"><?= e($proof['file']) ?><?= !empty($proof['size']) ? ' (' . e($proof['size']) . ')' : '' ?></div>
-                      <?php endif; ?>
-                      <?php if (!empty($proof['note'])): ?>
-                        <div class="small text-muted mt-1">Catatan: <?= e($proof['note']) ?></div>
-                      <?php endif; ?>
+                        <?php if ($proofLabel !== ''): ?>
+                          <div class="small text-dark text-truncate"><?= e($proofLabel) ?></div>
+                        <?php endif; ?>
+                        <?php if (!empty($proof['note'])): ?>
+                          <div class="text-muted" style="font-size: 11.5px;">Catatan: <?= e($proof['note']) ?></div>
+                        <?php endif; ?>
+                      </div>
+                      <div class="d-flex align-items-center gap-2 flex-shrink-0">
+                        <?php if ($hasProofPath): ?>
+                          <a href="<?= e($proofUrl) ?>" target="_blank" rel="noopener" class="btn btn-sm d-inline-flex align-items-center gap-1 rounded-3 px-2 py-1" style="border: 1px solid #2455A0; color: #2455A0; background: #fff; font-weight: 600; font-size: 12px;">
+                            <i class="bi bi-eye"></i>
+                            <span>Lihat Bukti</span>
+                          </a>
+                          <a href="<?= e($proofUrl) ?>" download="<?= e($proofDisplayName) ?>" title="Unduh bukti" class="btn btn-sm d-inline-flex align-items-center justify-content-center rounded-3" style="width: 32px; height: 30px; background: #edf3fa; color: #173b63; border: 1px solid #d5e2f2;">
+                            <i class="bi bi-download"></i>
+                          </a>
+                        <?php else: ?>
+                          <button type="button" class="btn btn-sm d-inline-flex align-items-center gap-1 rounded-3 px-2 py-1" style="border: 1px solid #a9c1e5; color: #6c8ab5; background: #fff; font-weight: 600; font-size: 12px;" disabled title="File fisik belum tersedia (data contoh)">
+                            <i class="bi bi-eye"></i>
+                            <span>Lihat Bukti</span>
+                          </button>
+                          <button type="button" class="btn btn-sm d-inline-flex align-items-center justify-content-center rounded-3" style="width: 32px; height: 30px; background: #edf3fa; color: #7a8fa8; border: 1px solid #d5e2f2;" disabled title="File fisik belum tersedia (data contoh)">
+                            <i class="bi bi-download"></i>
+                          </button>
+                        <?php endif; ?>
+                      </div>
                     </div>
                   <?php endif; ?>
                 </div>
