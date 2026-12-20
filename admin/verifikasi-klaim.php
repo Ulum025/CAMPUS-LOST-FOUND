@@ -124,12 +124,31 @@ require __DIR__ . '/../includes/topbar_admin.php';
                   <p class="mb-2"><?= nl2br(e($cl['claim_description'])) ?></p>
                   <div><strong>Merek:</strong> <?= e($cl['brand'] ?: '-') ?> &middot; <strong>Warna:</strong> <?= e($cl['color'] ?: '-') ?></div>
                   <div><strong>No. Seri:</strong> <?= e($cl['serial_number'] ?: '-') ?></div>
-                  <?php if (!empty($proof['file'])): ?>
+                  <?php if (!empty($proof['file']) || !empty($proof['note'])): ?>
                     <div class="mt-2 p-2 rounded bg-white border">
-                      <i class="bi bi-file-earmark-text me-1 text-primary"></i>
-                      <strong><?= e($proof['file']) ?></strong>
-                      <?php if (!empty($proof['path'])): ?>
-                        <a href="<?= e(url($proof['path'])) ?>" target="_blank" class="ms-2 small">Buka file</a>
+                      <div class="fw-semibold small mb-1" style="color: var(--warna-ink);">
+                        <i class="bi bi-paperclip me-1 text-primary"></i>Bukti / Nota Pengaju
+                      </div>
+                      <?php if (!empty($proof['path'])):
+                        $proofExt = strtolower(pathinfo($proof['path'], PATHINFO_EXTENSION));
+                        $isProofImg = in_array($proofExt, ['jpg', 'jpeg', 'png', 'webp'], true);
+                      ?>
+                        <?php if ($isProofImg): ?>
+                          <a href="<?= e(url($proof['path'])) ?>" target="_blank" rel="noopener" class="d-block mb-1">
+                            <img src="<?= e(url($proof['path'])) ?>" alt="Bukti klaim" class="img-fluid rounded border" style="max-height: 150px; object-fit: contain; background: #f8fafc;">
+                          </a>
+                        <?php endif; ?>
+                        <div class="d-flex flex-wrap align-items-center justify-content-between gap-1">
+                          <span class="small text-truncate"><?= e($proof['file'] ?: basename($proof['path'])) ?><?= !empty($proof['size']) ? ' (' . e($proof['size']) . ')' : '' ?></span>
+                          <a href="<?= e(url($proof['path'])) ?>" target="_blank" rel="noopener" class="btn btn-campus-mist btn-sm py-0 px-2" style="font-size: 11.5px;">
+                            <?= $isProofImg ? 'Buka penuh' : 'Buka PDF' ?>
+                          </a>
+                        </div>
+                      <?php elseif (!empty($proof['file'])): ?>
+                        <div class="small"><?= e($proof['file']) ?><?= !empty($proof['size']) ? ' (' . e($proof['size']) . ')' : '' ?></div>
+                      <?php endif; ?>
+                      <?php if (!empty($proof['note'])): ?>
+                        <div class="small text-muted mt-1">Catatan: <?= e($proof['note']) ?></div>
                       <?php endif; ?>
                     </div>
                   <?php endif; ?>

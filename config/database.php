@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /**
- * Konfigurasi koneksi PDO ke MySQL/MariaDB XAMPP.
+ * Konfigurasi koneksi PDO ke MySQL/MariaDB.
  * Tidak menampilkan detail error database kepada pengguna.
  */
 function getDbConnection(): PDO
@@ -20,19 +20,19 @@ function getDbConnection(): PDO
         || str_starts_with($hostHeader, '127.0.0.1');
 
     if ($isLocal) {
-        // Konfigurasi XAMPP Lokal (Port 3307 - tidak diubah)
+        // Konfigurasi XAMPP Lokal (Port 3307)
         $host = getenv('DB_HOST') ?: '127.0.0.1';
         $port = getenv('DB_PORT') ?: '3307';
         $dbname = getenv('DB_NAME') ?: 'campus_lost_found';
         $username = getenv('DB_USER') ?: 'root';
         $password = getenv('DB_PASS') !== false ? getenv('DB_PASS') : '';
     } else {
-        // Konfigurasi Hosting (InfinityFree) - isi password MySQL InfinityFree Anda sebelum upload
+        // Konfigurasi Hosting InfinityFree
         $host = getenv('DB_HOST') ?: 'sql211.infinityfree.com';
         $port = getenv('DB_PORT') ?: '3306';
         $dbname = getenv('DB_NAME') ?: 'if0_43732945_campus_lost_found';
         $username = getenv('DB_USER') ?: 'if0_43732945';
-        $password = getenv('DB_PASS') !== false ? getenv('DB_PASS') : 'ISI_PASSWORD_MYSQL_INFINITYFREE_ANDA';
+        $password = getenv('DB_PASS') !== false ? getenv('DB_PASS') : 'MASUKKAN_PASSWORD_MYSQL';
     }
 
     $dsn = sprintf(

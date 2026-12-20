@@ -29,6 +29,7 @@ $error = '';
 $claimSuccess = false;
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    verifyCsrfOrFail();
     $desc = trim($_POST['claim_description'] ?? '');
     $brand = trim($_POST['brand'] ?? '');
     $color = trim($_POST['color'] ?? '');
@@ -39,37 +40,58 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $error = 'Mohon jelaskan ciri-ciri kepemilikan barang Anda.';
     } else {
         $uploadedFile = null;
-        if (!empty($_FILES['proof_file']['name'])) {
-            $uploadedFile = handlePhotoUpload($_FILES['proof_file'], 'claims');
+        $uploadError = $_FILES['proof_file']['error'] ?? UPLOAD_ERR_NO_FILE;
+        if (!empty($_FILES['proof_file']['name']) && $uploadError !== UPLOAD_ERR_NO_FILE) {
+            $ext = strtolower(pathinfo($_FILES['proof_file']['name'], PATHINFO_EXTENSION));
+            $allowed = ['jpg', 'jpeg', 'png', 'webp', 'pdf'];
+            $fileSize = (int) ($_FILES['proof_file']['size'] ?? 0);
+
+            if ($uploadError !== UPLOAD_ERR_OK) {
+                $error = 'Gagal mengunggah file bukti/nota. Silakan coba lagi.';
+            } elseif (!in_array($ext, $allowed, true)) {
+                $error = 'Format file bukti tidak didukung. Gunakan JPG, JPEG, PNG, WEBP, atau PDF.';
+            } elseif ($fileSize > 5 * 1024 * 1024) {
+                $error = 'Ukuran file bukti maksimal 5 MB.';
+            } else {
+                $uploadedFile = handlePhotoUpload($_FILES['proof_file'], 'claims');
+                if (!$uploadedFile) {
+                    $error = 'File bukti gagal disimpan di server. Silakan coba lagi.';
+                }
+            }
         }
 
-        $proofJson = json_encode([
-            'file' => $uploadedFile ? basename($uploadedFile) : null,
-            'path' => $uploadedFile,
-            'note' => $proofNote,
-        ], JSON_UNESCAPED_UNICODE);
+        if ($error === '') {
+            $origName = $uploadedFile ? basename($_FILES['proof_file']['name']) : null;
+            $sizeLabel = $uploadedFile ? round(((int) $_FILES['proof_file']['size']) / 1024) . ' KB' : null;
+            $proofJson = json_encode([
+                'file' => $origName,
+                'path' => $uploadedFile,
+                'size' => $sizeLabel,
+                'note' => $proofNote,
+            ], JSON_UNESCAPED_UNICODE);
 
-        $ins = $pdo->prepare("
-            INSERT INTO claims (report_id, user_id, claim_description, brand, color, serial_number, proof_of_ownership, claim_status)
-            VALUES (?, ?, ?, ?, ?, ?, ?, 'pending')
-        ");
-        $ins->execute([
-            $reportId,
-            $user['user_id'],
-            $desc,
-            $brand !== '' ? $brand : null,
-            $color !== '' ? $color : null,
-            $serial !== '' ? $serial : null,
-            $proofJson,
-        ]);
+            $ins = $pdo->prepare("
+                INSERT INTO claims (report_id, user_id, claim_description, brand, color, serial_number, proof_of_ownership, claim_status)
+                VALUES (?, ?, ?, ?, ?, ?, ?, 'pending')
+            ");
+            $ins->execute([
+                $reportId,
+                $user['user_id'],
+                $desc,
+                $brand !== '' ? $brand : null,
+                $color !== '' ? $color : null,
+                $serial !== '' ? $serial : null,
+                $proofJson,
+            ]);
 
-        // Tandai laporan sedang dalam proses klaim jika masih published
-        $pdo->prepare("UPDATE reports SET status = 'claim' WHERE report_id = ? AND status = 'published'")->execute([$reportId]);
+            // Tandai laporan sedang dalam proses klaim jika masih published
+            $pdo->prepare("UPDATE reports SET status = 'claim' WHERE report_id = ? AND status = 'published'")->execute([$reportId]);
 
-        addNotification($pdo, (int) $user['user_id'], $reportId, "Pengajuan klaim untuk {$item['item_name']} ({$item['public_code']}) telah dikirim.");
-        notifyAllAdmins($pdo, $reportId, "Klaim baru masuk dari {$user['name']} untuk {$item['item_name']} ({$item['public_code']}).");
+            addNotification($pdo, (int) $user['user_id'], $reportId, "Pengajuan klaim untuk {$item['item_name']} ({$item['public_code']}) telah dikirim.");
+            notifyAllAdmins($pdo, $reportId, "Klaim baru masuk dari {$user['name']} untuk {$item['item_name']} ({$item['public_code']}).");
 
-        $claimSuccess = true;
+            $claimSuccess = true;
+        }
     }
 }
 
@@ -128,6 +150,7 @@ require __DIR__ . '/includes/header_student.php';
           <?php endif; ?>
 
           <form method="post" action="<?= e(url('ajukan-klaim.php')) ?>" enctype="multipart/form-data">
+            <?= csrfField() ?>
             <input type="hidden" name="report_id" value="<?= (int) $reportId ?>">
             <div class="row g-3">
               <div class="col-md-4">
@@ -146,13 +169,31 @@ require __DIR__ . '/includes/header_student.php';
                 <label class="form-label small fw-semibold">Penjelasan ciri khusus kepemilikan *</label>
                 <textarea name="claim_description" rows="3" class="form-control" placeholder="Sebutkan isi di dalam barang, goresan unik, atau ciri khusus yang hanya diketahui pemilik..." required></textarea>
               </div>
-              <div class="col-md-6">
-                <label class="form-label small fw-semibold">Unggah bukti (nota / foto / KTM)</label>
-                <input type="file" name="proof_file" class="form-control" accept=".jpg,.jpeg,.png,.webp,.pdf">
+              <div class="col-12">
+                <label class="form-label small fw-semibold">Unggah file bukti / nota kepemilikan (JPG, PNG, WEBP, atau PDF &middot; maks. 5 MB)</label>
+                <div class="p-3 rounded-3 border bg-light">
+                  <div class="row g-3 align-items-center">
+                    <div class="col-md-7">
+                      <input type="file" name="proof_file" id="proofFileInput" class="form-control" accept=".jpg,.jpeg,.png,.webp,.pdf" onchange="previewClaimProof(this)">
+                      <div class="small text-muted mt-1">
+                        <i class="bi bi-paperclip me-1"></i>Lampirkan nota pembelian, foto barang saat masih dimiliki, atau foto KTM/identitas pendukung.
+                      </div>
+                    </div>
+                    <div class="col-md-5">
+                      <div id="proofPreviewBox" class="rounded-3 border bg-white text-center p-2 d-flex align-items-center justify-content-center" style="min-height: 110px;">
+                        <img id="proofPreviewImg" src="" alt="Pratinjau bukti/nota" class="img-fluid rounded-2 d-none" style="max-height: 100px; object-fit: contain;">
+                        <div id="proofPreviewMeta" class="small text-muted">
+                          <i class="bi bi-file-earmark-arrow-up fs-4 d-block mb-1"></i>
+                          Belum ada file dipilih
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
               </div>
-              <div class="col-md-6">
+              <div class="col-12">
                 <label class="form-label small fw-semibold">Catatan bukti pendukung</label>
-                <input type="text" name="proof_note" class="form-control" placeholder="Contoh: Nota pembelian / foto lama barang">
+                <input type="text" name="proof_note" class="form-control" placeholder="Contoh: Nota pembelian / foto lama barang" value="<?= e($_POST['proof_note'] ?? '') ?>">
               </div>
             </div>
 
@@ -168,5 +209,39 @@ require __DIR__ . '/includes/header_student.php';
     </div>
   <?php endif; ?>
 </section>
+
+<script>
+function previewClaimProof(input) {
+  const img = document.getElementById('proofPreviewImg');
+  const meta = document.getElementById('proofPreviewMeta');
+  if (!img || !meta) return;
+
+  const file = input.files && input.files[0];
+  if (!file) {
+    img.src = '';
+    img.classList.add('d-none');
+    meta.classList.remove('d-none');
+    meta.innerHTML = '<i class="bi bi-file-earmark-arrow-up fs-4 d-block mb-1"></i>Belum ada file dipilih';
+    return;
+  }
+
+  const sizeKb = Math.max(1, Math.round(file.size / 1024));
+  if (file.type.startsWith('image/')) {
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      img.src = e.target.result;
+      img.classList.remove('d-none');
+      meta.classList.add('d-none');
+    };
+    reader.readAsDataURL(file);
+  } else {
+    img.src = '';
+    img.classList.add('d-none');
+    meta.classList.remove('d-none');
+    const safeName = file.name.replace(/[<>&"]/g, '');
+    meta.innerHTML = '<i class="bi bi-file-earmark-pdf-fill text-danger fs-3 d-block mb-1"></i><strong>' + safeName + '</strong><br><span>' + sizeKb + ' KB</span>';
+  }
+}
+</script>
 
 <?php require __DIR__ . '/includes/footer_student.php'; ?>

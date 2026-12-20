@@ -29,8 +29,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['confirm_handover'], $
         redirect('admin/pengembalian.php');
     }
 
-    if ($cl['claim_status'] !== 'approved') {
-        setFlash('warning', 'Klaim ini sudah selesai atau belum disetujui untuk serah terima.');
+    if (!in_array($cl['claim_status'], ['approved', 'returned'], true)) {
+        setFlash('warning', 'Klaim ini belum disetujui untuk serah terima.');
+        redirect('admin/pengembalian.php');
+    }
+
+    // Cegah duplikasi jika dokumentasi serah terima sudah tercatat sebelumnya
+    $dupHr = $pdo->prepare('SELECT id FROM handover_records WHERE claim_id = ? LIMIT 1');
+    $dupHr->execute([$cid]);
+    if ($dupHr->fetchColumn()) {
+        setFlash('warning', 'Dokumentasi serah terima untuk klaim ini sudah pernah disimpan.');
         redirect('admin/pengembalian.php');
     }
 
@@ -74,7 +82,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['confirm_handover'], $
         ]);
         $handoverId = (int) $pdo->lastInsertId();
 
-        $pdo->prepare("UPDATE claims SET claim_status = 'returned', returned_at = ? WHERE claim_id = ?")
+        $pdo->prepare("UPDATE claims SET claim_status = 'returned', returned_at = COALESCE(returned_at, ?) WHERE claim_id = ?")
             ->execute([$handoverDate, $cid]);
         $pdo->prepare("UPDATE reports SET status = 'returned' WHERE report_id = ?")
             ->execute([(int) $cl['report_id']]);
@@ -89,14 +97,22 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['confirm_handover'], $
             'handover',
             $handoverId
         );
-        addNotification(
-            $pdo,
-            (int) $cl['user_id'],
-            (int) $cl['report_id'],
-            "Barang {$cl['item_name']} ({$cl['public_code']}) telah resmi diserahkan kepada Anda pada " . formatTanggal($handoverDate) . "."
-        );
+        $wasAlreadyReturned = $cl['claim_status'] === 'returned';
+        if (!$wasAlreadyReturned) {
+            addNotification(
+                $pdo,
+                (int) $cl['user_id'],
+                (int) $cl['report_id'],
+                "Barang {$cl['item_name']} ({$cl['public_code']}) telah resmi diserahkan kepada Anda pada " . formatTanggal($handoverDate) . "."
+            );
+        }
 
-        setFlash('success', "Serah terima barang {$cl['public_code']} berhasil didokumentasikan dan status diubah menjadi Dikembalikan.");
+        setFlash(
+            'success',
+            $wasAlreadyReturned
+                ? "Foto dokumentasi serah terima {$cl['public_code']} berhasil ditambahkan ke Riwayat Pengembalian."
+                : "Serah terima barang {$cl['public_code']} berhasil didokumentasikan dan status diubah menjadi Dikembalikan."
+        );
     } catch (Throwable $e) {
         if ($pdo->inTransaction()) {
             $pdo->rollBack();
@@ -180,6 +196,10 @@ require __DIR__ . '/../includes/topbar_admin.php';
                   <button type="button" class="btn btn-campus-primary btn-sm" style="background:#2F3185; border-color:#2F3185;" data-bs-toggle="modal" data-bs-target="#handoverModal<?= (int) $ret['claim_id'] ?>">
                     <i class="bi bi-camera me-1"></i> Proses Serah Terima
                   </button>
+                <?php elseif (empty($ret['handover_id'])): ?>
+                  <button type="button" class="btn btn-sm" style="background:#FFBB002E; color:#805B00; border:1px solid #FFBB0088; font-weight:600; border-radius:9px;" data-bs-toggle="modal" data-bs-target="#handoverModal<?= (int) $ret['claim_id'] ?>">
+                    <i class="bi bi-camera me-1"></i> Upload Foto Bukti
+                  </button>
                 <?php else: ?>
                   <a href="<?= e(url('admin/riwayat-pengembalian.php?q=' . urlencode($ret['public_code']))) ?>" class="btn btn-sm" style="background:#1CBDB322; color:#126B65; font-weight:600; border-radius:9px;">
                     <i class="bi bi-check-circle me-1"></i> Lihat Bukti
@@ -195,7 +215,7 @@ require __DIR__ . '/../includes/topbar_admin.php';
 </div>
 
 <?php foreach ($returns as $ret):
-  if ($ret['claim_status'] !== 'approved') continue;
+  if (!empty($ret['handover_id'])) continue;
   $cid = (int) $ret['claim_id'];
 ?>
   <!-- Modal Formulir Dokumentasi Serah Terima -->
