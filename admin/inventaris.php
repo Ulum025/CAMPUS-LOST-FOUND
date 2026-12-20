@@ -20,8 +20,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $pdo->prepare("INSERT INTO reports (admin_id, category_id, report_type, item_name, description, location, report_date, status, public_code, storage_location) VALUES (?, ?, 'found', ?, ?, ?, NOW(), 'published', ?, ?)")
             ->execute([$admin['admin_id'], $catId, $itemName, $desc, $loc, $code, $storage]);
         $rid = (int) $pdo->lastInsertId();
-        $pdo->prepare("INSERT INTO report_photos (report_id, photo_url, uploaded_by_admin, angle) VALUES (?, 'assets/images/imgFotoDompetHitam.png', ?, 'front')")
-            ->execute([$rid, $admin['admin_id']]);
+
+        $photoUrl = 'assets/images/imgFotoDompetHitam.png';
+        if (!empty($_FILES['item_photo']['name']) && ($_FILES['item_photo']['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_OK) {
+            $ext = strtolower(pathinfo($_FILES['item_photo']['name'], PATHINFO_EXTENSION));
+            if (in_array($ext, ['jpg', 'jpeg', 'png', 'webp'], true) && ((int) $_FILES['item_photo']['size']) <= 5 * 1024 * 1024) {
+                $uploaded = handlePhotoUpload($_FILES['item_photo'], 'reports');
+                if ($uploaded) {
+                    $photoUrl = $uploaded;
+                }
+            }
+        }
+        $pdo->prepare("INSERT INTO report_photos (report_id, photo_url, uploaded_by_admin, angle) VALUES (?, ?, ?, 'front')")
+            ->execute([$rid, $photoUrl, $admin['admin_id']]);
         logAdminActivity($pdo, (int) $admin['admin_id'], 'CREATE_INVENTORY', "Menambah barang inventaris $code ($itemName).", 'report', $rid);
         setFlash('success', "Barang inventaris $code ($itemName) berhasil ditambahkan.");
     } elseif ($act === 'update') {
@@ -35,6 +46,25 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         $pdo->prepare("UPDATE reports SET item_name = ?, category_id = ?, location = ?, storage_location = ?, status = ?, description = ? WHERE report_id = ?")
             ->execute([$itemName, $catId, $loc, $storage, $status, $desc, $rid]);
+
+        if (!empty($_FILES['item_photo']['name']) && ($_FILES['item_photo']['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_OK) {
+            $ext = strtolower(pathinfo($_FILES['item_photo']['name'], PATHINFO_EXTENSION));
+            if (in_array($ext, ['jpg', 'jpeg', 'png', 'webp'], true) && ((int) $_FILES['item_photo']['size']) <= 5 * 1024 * 1024) {
+                $uploaded = handlePhotoUpload($_FILES['item_photo'], 'reports');
+                if ($uploaded) {
+                    $existStmt = $pdo->prepare("SELECT photo_id FROM report_photos WHERE report_id = ? ORDER BY FIELD(angle, 'front', 'back', 'side', 'detail'), photo_id ASC LIMIT 1");
+                    $existStmt->execute([$rid]);
+                    $pid = $existStmt->fetchColumn();
+                    if ($pid) {
+                        $pdo->prepare('UPDATE report_photos SET photo_url = ?, uploaded_by_admin = ? WHERE photo_id = ?')
+                            ->execute([$uploaded, $admin['admin_id'], $pid]);
+                    } else {
+                        $pdo->prepare("INSERT INTO report_photos (report_id, photo_url, uploaded_by_admin, angle) VALUES (?, ?, ?, 'front')")
+                            ->execute([$rid, $uploaded, $admin['admin_id']]);
+                    }
+                }
+            }
+        }
         logAdminActivity($pdo, (int) $admin['admin_id'], 'UPDATE_INVENTORY', "Memperbarui data barang #$rid ($itemName, status=$status).", 'report', $rid);
         setFlash('success', "Data barang #$rid berhasil diperbarui.");
     } elseif ($act === 'delete') {
@@ -126,7 +156,7 @@ require __DIR__ . '/../includes/topbar_admin.php';
           <h5 class="font-serif-display modal-title" style="color: var(--warna-ink);">Edit barang &middot; <?= e($it['public_code']) ?></h5>
           <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
         </div>
-        <form method="post">
+        <form method="post" enctype="multipart/form-data">
           <?= csrfField() ?>
           <input type="hidden" name="crud_action" value="update">
           <input type="hidden" name="report_id" value="<?= (int) $it['report_id'] ?>">
@@ -163,9 +193,17 @@ require __DIR__ . '/../includes/topbar_admin.php';
                 <input type="text" name="storage_location" class="form-control" value="<?= e($it['storage_location']) ?>">
               </div>
             </div>
-            <div>
+            <div class="mb-2">
               <label class="form-label small fw-semibold">Deskripsi</label>
               <textarea name="description" rows="2" class="form-control"><?= e($it['description']) ?></textarea>
+            </div>
+            <div>
+              <label class="form-label small fw-semibold">Ganti foto barang (opsional)</label>
+              <input type="file" name="item_photo" id="editInvPhoto<?= (int) $it['report_id'] ?>" class="form-control form-control-sm mb-2" accept=".jpg,.jpeg,.png,.webp">
+              <div class="upload-dropzone text-center p-2 d-flex align-items-center justify-content-center" style="height: 100px;" role="button" tabindex="0" data-dropzone="editInvPhoto<?= (int) $it['report_id'] ?>">
+                <img data-dropzone-img src="<?= e(url($it['thumb_url'] ?: 'assets/images/imgFotoDompetHitam.png')) ?>" alt="" class="img-fluid rounded-2" style="max-height: 84px; object-fit: contain;">
+                <span data-dropzone-placeholder class="small text-muted d-none"><i class="bi bi-image fs-5 d-block"></i>Klik / tarik foto</span>
+              </div>
             </div>
           </div>
           <div class="modal-footer border-0 pt-0">
@@ -207,7 +245,7 @@ require __DIR__ . '/../includes/topbar_admin.php';
         <h5 class="font-serif-display modal-title" style="color: var(--warna-ink);">Tambah barang inventaris</h5>
         <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
       </div>
-      <form method="post">
+      <form method="post" enctype="multipart/form-data">
         <?= csrfField() ?>
         <input type="hidden" name="crud_action" value="create">
         <div class="modal-body">
@@ -237,9 +275,17 @@ require __DIR__ . '/../includes/topbar_admin.php';
             <label class="form-label small fw-semibold">Lokasi penyimpanan</label>
             <input type="text" name="storage_location" class="form-control form-control-sm" value="Pos Induk">
           </div>
-          <div>
+          <div class="mb-2">
             <label class="form-label small fw-semibold">Deskripsi *</label>
             <textarea name="description" rows="2" class="form-control" required></textarea>
+          </div>
+          <div>
+            <label class="form-label small fw-semibold">Foto barang (opsional)</label>
+            <input type="file" name="item_photo" id="addInvPhoto" class="form-control form-control-sm mb-2" accept=".jpg,.jpeg,.png,.webp">
+            <div class="upload-dropzone text-center p-2 d-flex align-items-center justify-content-center" style="height: 100px;" role="button" tabindex="0" data-dropzone="addInvPhoto">
+              <img data-dropzone-img src="" alt="Preview foto barang" class="img-fluid rounded-2 d-none" style="max-height: 84px; object-fit: contain;">
+              <span data-dropzone-placeholder class="small text-muted"><i class="bi bi-image fs-4 d-block mb-1"></i>Klik / tarik foto barang</span>
+            </div>
           </div>
         </div>
         <div class="modal-footer border-0 pt-0">

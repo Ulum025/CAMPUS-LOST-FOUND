@@ -330,14 +330,14 @@ require __DIR__ . '/../includes/topbar_admin.php';
                   <option value="KTP">KTP (Kartu Tanda Penduduk)</option>
                 </select>
                 <label class="form-label small fw-semibold">Upload foto / scan KTM atau KTP *</label>
-                <input type="file" name="identity_photo" class="form-control form-control-sm mb-2" accept=".jpg,.jpeg,.png,.webp,.pdf" required onchange="previewHandoverFile(this, 'identityPreview<?= $cid ?>')">
-                <div class="rounded-3 border text-center p-2 d-flex align-items-center justify-content-center" style="background: var(--warna-mist); height: 120px;">
-                  <img id="identityPreview<?= $cid ?>" src="" alt="Preview KTM/KTP" class="img-fluid rounded-2 d-none" style="max-height: 104px; object-fit: contain;">
-                  <span id="identityPreview<?= $cid ?>Text" class="small text-muted"><i class="bi bi-card-heading fs-4 d-block mb-1"></i>Pratinjau KTM/KTP</span>
+                <input type="file" name="identity_photo" id="identityInput<?= $cid ?>" class="form-control form-control-sm mb-2" accept=".jpg,.jpeg,.png,.webp,.pdf" required>
+                <div class="upload-dropzone text-center p-2 d-flex align-items-center justify-content-center" style="height: 120px;" role="button" tabindex="0" data-dropzone="identityInput<?= $cid ?>" title="Klik atau tarik file KTM/KTP ke sini">
+                  <img data-dropzone-img src="" alt="Preview KTM/KTP" class="img-fluid rounded-2 d-none" style="max-height: 104px; object-fit: contain;">
+                  <span data-dropzone-placeholder class="small text-muted"><i class="bi bi-card-heading fs-4 d-block mb-1"></i>Klik / tarik file KTM atau KTP</span>
                 </div>
-                <div class="form-check mt-2 p-2 ps-4 rounded-3 border" style="background: #FFBB0018; border-color: #FFBB0066 !important;">
-                  <input class="form-check-input" type="checkbox" name="identity_verified" id="idVerified<?= $cid ?>" value="1" required>
-                  <label class="form-check-label small fw-semibold" for="idVerified<?= $cid ?>" style="color: #805B00;">
+                <div class="form-check mt-2 p-2 ps-4 rounded-3 border" style="background: #FFBB001F; border-color: #FFBB00AA !important;">
+                  <input class="form-check-input checkbox-high-contrast" type="checkbox" name="identity_verified" id="idVerified<?= $cid ?>" value="1" required>
+                  <label class="form-check-label small fw-semibold" for="idVerified<?= $cid ?>" style="color: #6b4c00;">
                     Identitas asli sesuai dengan data pengaju klaim
                   </label>
                 </div>
@@ -345,10 +345,10 @@ require __DIR__ . '/../includes/topbar_admin.php';
 
               <div class="col-md-6">
                 <label class="form-label small fw-semibold">Upload foto pemilik memegang barang *</label>
-                <input type="file" name="handover_photo" class="form-control form-control-sm mb-2" accept=".jpg,.jpeg,.png,.webp" required onchange="previewHandoverFile(this, 'handoverPreview<?= $cid ?>')">
-                <div class="rounded-3 border text-center p-2 d-flex align-items-center justify-content-center" style="background: var(--warna-mist); height: 120px;">
-                  <img id="handoverPreview<?= $cid ?>" src="" alt="Preview foto serah terima" class="img-fluid rounded-2 d-none" style="max-height: 104px; object-fit: contain;">
-                  <span id="handoverPreview<?= $cid ?>Text" class="small text-muted"><i class="bi bi-image fs-4 d-block mb-1"></i>Pratinjau foto serah terima</span>
+                <input type="file" name="handover_photo" id="handoverInput<?= $cid ?>" class="form-control form-control-sm mb-2" accept=".jpg,.jpeg,.png,.webp" required>
+                <div class="upload-dropzone text-center p-2 d-flex align-items-center justify-content-center" style="height: 120px;" role="button" tabindex="0" data-dropzone="handoverInput<?= $cid ?>" title="Klik atau tarik foto serah terima ke sini">
+                  <img data-dropzone-img src="" alt="Preview foto serah terima" class="img-fluid rounded-2 d-none" style="max-height: 104px; object-fit: contain;">
+                  <span data-dropzone-placeholder class="small text-muted"><i class="bi bi-image fs-4 d-block mb-1"></i>Klik / tarik foto serah terima</span>
                 </div>
                 <div class="text-muted mt-1 mb-2" style="font-size: 11px;">Foto wajib memperlihatkan pemilik memegang barang (JPG/PNG/WEBP, maks. 5 MB).</div>
                 <label class="form-label small fw-semibold">Catatan serah terima (opsional)</label>
@@ -461,35 +461,5 @@ require __DIR__ . '/../includes/topbar_admin.php';
     </div>
   </div>
 <?php endif; endforeach; ?>
-
-<script>
-function previewHandoverFile(input, imgId) {
-  const img = document.getElementById(imgId);
-  const placeholder = document.getElementById(imgId + 'Text');
-  if (!img || !placeholder) return;
-  const file = input.files && input.files[0];
-  if (!file) {
-    img.src = '';
-    img.classList.add('d-none');
-    placeholder.classList.remove('d-none');
-    return;
-  }
-  if (file.type.startsWith('image/')) {
-    const reader = new FileReader();
-    reader.onload = (e) => {
-      img.src = e.target.result;
-      img.classList.remove('d-none');
-      placeholder.classList.add('d-none');
-    };
-    reader.readAsDataURL(file);
-  } else {
-    img.src = '';
-    img.classList.add('d-none');
-    placeholder.classList.remove('d-none');
-    const safeName = file.name.replace(/[<>&"]/g, '');
-    placeholder.innerHTML = '<i class="bi bi-file-earmark-pdf-fill text-danger fs-3 d-block mb-1"></i><strong>' + safeName + '</strong>';
-  }
-}
-</script>
 
 <?php require __DIR__ . '/../includes/footer_admin.php'; ?>

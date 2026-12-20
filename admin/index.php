@@ -70,42 +70,42 @@ require __DIR__ . '/../includes/topbar_admin.php';
 </div>
 
 <!-- 6 KPI Cards -->
-<div class="row g-3 mb-4 animate-fade-up">
+<div class="row g-3 mb-4">
   <?php
   $kpis = [
-    ['Laporan kehilangan', $kpiLost, 'Laporan tercatat', 'bi-journal-text', '#4071bd'],
-    ['Barang ditemukan', $kpiFound, 'Laporan penemuan', 'bi-box-seam', '#388a8f'],
-    ['Verifikasi tertunda', $kpiPending, 'Menunggu peninjauan', 'bi-hourglass-split', '#d97706'],
-    ['Barang dipublikasikan', $kpiPublished, 'Siap dilihat mahasiswa', 'bi-eye', '#31598f'],
-    ['Klaim masuk', $kpiClaims, 'Menunggu pemeriksaan', 'bi-chat-square-text', '#7366a1'],
-    ['Barang dikembalikan', $kpiReturned, 'Diserahkan ke pemilik', 'bi-check2-circle', '#1e7e34'],
+    ['Laporan kehilangan', $kpiLost, 'Laporan tercatat', 'bi-journal-text', '#4071bd', 'admin/laporan-hilang.php'],
+    ['Barang ditemukan', $kpiFound, 'Laporan penemuan', 'bi-box-seam', '#388a8f', 'admin/laporan-temuan.php'],
+    ['Verifikasi tertunda', $kpiPending, 'Menunggu peninjauan', 'bi-hourglass-split', '#d97706', 'admin/verifikasi-laporan.php'],
+    ['Barang dipublikasikan', $kpiPublished, 'Siap dilihat mahasiswa', 'bi-eye', '#31598f', 'admin/inventaris.php'],
+    ['Klaim masuk', $kpiClaims, 'Menunggu pemeriksaan', 'bi-chat-square-text', '#7366a1', 'admin/verifikasi-klaim.php'],
+    ['Barang dikembalikan', $kpiReturned, 'Diserahkan ke pemilik', 'bi-check2-circle', '#1e7e34', 'admin/pengembalian.php'],
   ];
-  foreach ($kpis as $k): ?>
-    <div class="col-6 col-md-4 col-xl-2">
-      <div class="stat-kpi-card h-100">
+  foreach ($kpis as $idx => $k): ?>
+    <div class="col-6 col-md-4 col-xl-2 animate-fade-up" style="animation-delay: <?= number_format($idx * 0.06, 2) ?>s;">
+      <a href="<?= e(url($k[5])) ?>" class="stat-kpi-card h-100">
         <div class="stat-kpi-bar" style="background-color: <?= e($k[4]) ?>;"></div>
         <div class="d-flex justify-content-between align-items-start">
-          <div class="fs-3 fw-bold" style="color: var(--warna-ink);"><?= (int) $k[1] ?></div>
-          <span class="rounded-circle d-inline-flex align-items-center justify-content-center" style="width: 30px; height: 30px; background: var(--warna-mist); color: <?= e($k[4]) ?>;">
+          <div class="fs-3 fw-bold" style="color: var(--warna-ink);" data-count-up="<?= (int) $k[1] ?>"><?= (int) $k[1] ?></div>
+          <span class="stat-kpi-icon rounded-circle d-inline-flex align-items-center justify-content-center" style="width: 30px; height: 30px; background: var(--warna-mist); color: <?= e($k[4]) ?>;">
             <i class="bi <?= e($k[3]) ?>"></i>
           </span>
         </div>
         <div class="fw-semibold small mt-1" style="color: var(--warna-ink);"><?= e($k[0]) ?></div>
         <div class="text-muted" style="font-size: 11.5px;"><?= e($k[2]) ?></div>
-      </div>
+      </a>
     </div>
   <?php endforeach; ?>
 </div>
 
 <!-- Analytics Row -->
-<div class="campus-card p-4 mb-4 animate-fade-up">
+<div class="campus-card p-4 mb-4 animate-fade-up" style="animation-delay: .18s;">
   <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
     <div>
       <div class="small fw-semibold text-uppercase text-muted" style="font-size: 11px;">ANALITIK KEHILANGAN</div>
       <h2 class="font-serif-display h3 mb-0" style="color: var(--warna-ink);">Lost Item Analytics</h2>
     </div>
     <div class="px-3 py-2 rounded-3" style="background: var(--warna-cream); border: 1px solid #f0e6c2;">
-      <strong class="fs-5" style="color: var(--warna-ink);"><?= $kpiLost + $kpiFound ?></strong>
+      <strong class="fs-5" style="color: var(--warna-ink);" data-count-up="<?= $kpiLost + $kpiFound ?>"><?= $kpiLost + $kpiFound ?></strong>
       <span class="small text-muted ms-1">total laporan tercatat</span>
     </div>
   </div>
@@ -117,6 +117,7 @@ require __DIR__ . '/../includes/topbar_admin.php';
         <p class="small text-muted mb-3">Distribusi berdasarkan data laporan di database.</p>
         <?php foreach ($topItems as $idx => $ti):
           $pct = round(((int) $ti['cnt'] / $totalReports) * 100, 1);
+          $barWidth = min(100, max(8, $pct));
         ?>
           <div class="mb-3">
             <div class="d-flex justify-content-between small mb-1">
@@ -124,7 +125,7 @@ require __DIR__ . '/../includes/topbar_admin.php';
               <span class="text-muted"><?= (int) $ti['cnt'] ?> laporan &middot; <?= $pct ?>%</span>
             </div>
             <div class="progress" style="height: 8px; background: var(--warna-mist);">
-              <div class="progress-bar" style="width: <?= min(100, max(8, $pct)) ?>%; background-color: var(--warna-blue);"></div>
+              <div class="progress-bar progress-bar-animated-fill" data-progress-target="<?= e((string) $barWidth) ?>" style="background-color: var(--warna-blue);"></div>
             </div>
           </div>
         <?php endforeach; ?>
@@ -258,7 +259,7 @@ document.addEventListener('DOMContentLoaded', () => {
           borderWidth: 2
         }]
       },
-      options: { plugins: { legend: { display: false } }, cutout: '65%' }
+      options: { plugins: { legend: { display: false } }, cutout: '65%', animation: { duration: 900, easing: 'easeOutQuart' } }
     });
   }
 
@@ -287,7 +288,7 @@ document.addEventListener('DOMContentLoaded', () => {
           }
         ]
       },
-      options: { scales: { y: { beginAtZero: true, ticks: { stepSize: 1 } } } }
+      options: { scales: { y: { beginAtZero: true, ticks: { stepSize: 1 } } }, animation: { duration: 900, easing: 'easeOutQuart' } }
     });
   }
 });

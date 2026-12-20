@@ -174,17 +174,17 @@ require __DIR__ . '/includes/header_student.php';
                 <div class="p-3 rounded-3 border bg-light">
                   <div class="row g-3 align-items-center">
                     <div class="col-md-7">
-                      <input type="file" name="proof_file" id="proofFileInput" class="form-control" accept=".jpg,.jpeg,.png,.webp,.pdf" onchange="previewClaimProof(this)">
+                      <input type="file" name="proof_file" id="proofFileInput" class="form-control" accept=".jpg,.jpeg,.png,.webp,.pdf">
                       <div class="small text-muted mt-1">
                         <i class="bi bi-paperclip me-1"></i>Bukti pendukung kepemilikan barang (nota pembelian, foto barang, atau KTM) &middot; JPG, PNG, WEBP, PDF maks. 5 MB.
                       </div>
                     </div>
                     <div class="col-md-5">
-                      <div id="proofPreviewBox" class="rounded-3 border bg-white text-center p-2 d-flex align-items-center justify-content-center" style="min-height: 110px;">
-                        <img id="proofPreviewImg" src="" alt="Pratinjau bukti/nota" class="img-fluid rounded-2 d-none" style="max-height: 100px; object-fit: contain;">
-                        <div id="proofPreviewMeta" class="small text-muted">
+                      <div id="proofPreviewBox" class="upload-dropzone text-center p-2 d-flex align-items-center justify-content-center" style="min-height: 110px;" role="button" tabindex="0" data-dropzone="proofFileInput" title="Klik atau tarik file nota ke sini">
+                        <img data-dropzone-img src="" alt="Pratinjau bukti/nota" class="img-fluid rounded-2 d-none" style="max-height: 100px; object-fit: contain;">
+                        <div data-dropzone-placeholder class="small text-muted">
                           <i class="bi bi-file-earmark-arrow-up fs-4 d-block mb-1"></i>
-                          Belum ada file dipilih
+                          Klik / tarik file ke sini
                         </div>
                       </div>
                     </div>
@@ -209,39 +209,5 @@ require __DIR__ . '/includes/header_student.php';
     </div>
   <?php endif; ?>
 </section>
-
-<script>
-function previewClaimProof(input) {
-  const img = document.getElementById('proofPreviewImg');
-  const meta = document.getElementById('proofPreviewMeta');
-  if (!img || !meta) return;
-
-  const file = input.files && input.files[0];
-  if (!file) {
-    img.src = '';
-    img.classList.add('d-none');
-    meta.classList.remove('d-none');
-    meta.innerHTML = '<i class="bi bi-file-earmark-arrow-up fs-4 d-block mb-1"></i>Belum ada file dipilih';
-    return;
-  }
-
-  const sizeKb = Math.max(1, Math.round(file.size / 1024));
-  if (file.type.startsWith('image/')) {
-    const reader = new FileReader();
-    reader.onload = (e) => {
-      img.src = e.target.result;
-      img.classList.remove('d-none');
-      meta.classList.add('d-none');
-    };
-    reader.readAsDataURL(file);
-  } else {
-    img.src = '';
-    img.classList.add('d-none');
-    meta.classList.remove('d-none');
-    const safeName = file.name.replace(/[<>&"]/g, '');
-    meta.innerHTML = '<i class="bi bi-file-earmark-pdf-fill text-danger fs-3 d-block mb-1"></i><strong>' + safeName + '</strong><br><span>' + sizeKb + ' KB</span>';
-  }
-}
-</script>
 
 <?php require __DIR__ . '/includes/footer_student.php'; ?>

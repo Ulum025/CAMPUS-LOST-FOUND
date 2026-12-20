@@ -166,4 +166,116 @@ document.addEventListener('DOMContentLoaded', () => {
       populateBuildingsForScope(campusSelect, buildingSelect.dataset.selected || buildingSelect.value || '');
     }
   });
+
+  // Handler terpadu untuk area unggah file (klik kotak, tarik-lepas, dan pratinjau)
+  function renderDropzonePreview(zone, file) {
+    const img = zone.querySelector('[data-dropzone-img]');
+    const placeholder = zone.querySelector('[data-dropzone-placeholder]');
+    if (!img || !placeholder) return;
+
+    if (!file) {
+      img.src = '';
+      img.classList.add('d-none');
+      placeholder.classList.remove('d-none');
+      if (placeholder.dataset.defaultHtml) {
+        placeholder.innerHTML = placeholder.dataset.defaultHtml;
+      }
+      return;
+    }
+
+    const sizeKb = Math.max(1, Math.round(file.size / 1024));
+    if (file.type && file.type.startsWith('image/')) {
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        img.src = ev.target.result;
+        img.classList.remove('d-none');
+        placeholder.classList.add('d-none');
+      };
+      reader.readAsDataURL(file);
+    } else {
+      img.src = '';
+      img.classList.add('d-none');
+      placeholder.classList.remove('d-none');
+      const safeName = file.name.replace(/[<>&"]/g, '');
+      placeholder.innerHTML = '<i class="bi bi-file-earmark-pdf-fill text-danger fs-3 d-block mb-1"></i><strong class="d-block text-truncate px-2">' + safeName + '</strong><span class="small">' + sizeKb + ' KB</span>';
+    }
+  }
+
+  document.querySelectorAll('[data-dropzone]').forEach((zone) => {
+    const input = document.getElementById(zone.dataset.dropzone);
+    const placeholder = zone.querySelector('[data-dropzone-placeholder]');
+    if (placeholder && !placeholder.dataset.defaultHtml) {
+      placeholder.dataset.defaultHtml = placeholder.innerHTML;
+    }
+    if (!input) return;
+
+    zone.addEventListener('click', () => input.click());
+    zone.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        input.click();
+      }
+    });
+
+    input.addEventListener('change', () => {
+      renderDropzonePreview(zone, input.files && input.files[0]);
+    });
+
+    ['dragenter', 'dragover'].forEach((evt) => {
+      zone.addEventListener(evt, (e) => {
+        e.preventDefault();
+        zone.classList.add('is-dragover');
+      });
+    });
+
+    ['dragleave', 'drop'].forEach((evt) => {
+      zone.addEventListener(evt, (e) => {
+        e.preventDefault();
+        zone.classList.remove('is-dragover');
+      });
+    });
+
+    zone.addEventListener('drop', (e) => {
+      const files = e.dataTransfer && e.dataTransfer.files;
+      if (files && files.length) {
+        input.files = files;
+        renderDropzonePreview(zone, files[0]);
+      }
+    });
+  });
+
+  // Animasi angka naik pada kartu ringkasan dasbor
+  document.querySelectorAll('[data-count-up]').forEach((el) => {
+    const target = parseInt(el.dataset.countUp, 10) || 0;
+    if (target <= 0) {
+      el.textContent = '0';
+      return;
+    }
+    const duration = 650;
+    const start = performance.now();
+    const tick = (now) => {
+      const progress = Math.min(1, (now - start) / duration);
+      const eased = 1 - Math.pow(1 - progress, 3);
+      el.textContent = String(Math.round(target * eased));
+      if (progress < 1) {
+        requestAnimationFrame(tick);
+      } else {
+        el.textContent = String(target);
+      }
+    };
+    el.textContent = '0';
+    requestAnimationFrame(tick);
+  });
+
+  // Animasi pengisian batang progres saat dasbor dibuka
+  const bars = document.querySelectorAll('[data-progress-target]');
+  if (bars.length) {
+    requestAnimationFrame(() => {
+      setTimeout(() => {
+        bars.forEach((bar) => {
+          bar.style.width = bar.dataset.progressTarget + '%';
+        });
+      }, 120);
+    });
+  }
 });

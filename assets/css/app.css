@@ -524,17 +524,22 @@ canvas {
 }
 
 .stat-kpi-card {
+  display: block;
   background: #fff;
   border: 1px solid #e3ebf5;
   border-radius: 14px;
   padding: 16px;
   position: relative;
-  transition: transform 0.2s ease, box-shadow 0.2s ease;
+  text-decoration: none;
+  color: inherit;
+  transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.24s ease, border-color 0.24s ease;
 }
 
 .stat-kpi-card:hover {
-  transform: translateY(-2px);
-  box-shadow: var(--shadow-card);
+  transform: translateY(-4px);
+  box-shadow: var(--shadow-hover);
+  border-color: var(--warna-border);
+  color: inherit;
 }
 
 .stat-kpi-bar {
@@ -543,6 +548,51 @@ canvas {
   border-radius: 2px;
   background-color: var(--warna-blue);
   margin-bottom: 10px;
+  transition: width 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.stat-kpi-card:hover .stat-kpi-bar {
+  width: 48px;
+}
+
+.stat-kpi-icon {
+  transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.stat-kpi-card:hover .stat-kpi-icon {
+  transform: scale(1.12) rotate(-4deg);
+}
+
+.progress-bar-animated-fill {
+  width: 0%;
+  transition: width 0.85s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Area klik dan tarik-lepas unggah file */
+.upload-dropzone {
+  background: var(--warna-mist);
+  border: 1.5px dashed #b4c8e4;
+  border-radius: 12px;
+  cursor: pointer;
+  transition: border-color 0.2s ease, background-color 0.2s ease, transform 0.2s ease;
+}
+
+.upload-dropzone:hover,
+.upload-dropzone.is-dragover {
+  border-color: var(--warna-blue);
+  background: #e3eefb;
+  transform: translateY(-1px);
+}
+
+.checkbox-high-contrast {
+  border: 1.5px solid #805B00 !important;
+  background-color: #fff;
+  cursor: pointer;
+}
+
+.checkbox-high-contrast:checked {
+  background-color: #805B00;
+  border-color: #805B00 !important;
 }
 
 .modal-accent-bar {

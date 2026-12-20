@@ -280,15 +280,27 @@ foreach ($reports as $r):
             </div>
             <div class="col-md-4">
               <label class="form-label small fw-semibold">Foto Depan</label>
-              <input type="file" name="photo_front" class="form-control form-control-sm" accept=".jpg,.jpeg,.png,.webp">
+              <input type="file" name="photo_front" id="foundPhotoFront" class="form-control form-control-sm mb-2" accept=".jpg,.jpeg,.png,.webp">
+              <div class="upload-dropzone text-center p-2 d-flex align-items-center justify-content-center" style="height: 96px;" role="button" tabindex="0" data-dropzone="foundPhotoFront">
+                <img data-dropzone-img src="" alt="Preview depan" class="img-fluid rounded-2 d-none" style="max-height: 80px; object-fit: contain;">
+                <span data-dropzone-placeholder class="small text-muted"><i class="bi bi-camera fs-5 d-block"></i>Klik / tarik foto</span>
+              </div>
             </div>
             <div class="col-md-4">
               <label class="form-label small fw-semibold">Foto Belakang</label>
-              <input type="file" name="photo_back" class="form-control form-control-sm" accept=".jpg,.jpeg,.png,.webp">
+              <input type="file" name="photo_back" id="foundPhotoBack" class="form-control form-control-sm mb-2" accept=".jpg,.jpeg,.png,.webp">
+              <div class="upload-dropzone text-center p-2 d-flex align-items-center justify-content-center" style="height: 96px;" role="button" tabindex="0" data-dropzone="foundPhotoBack">
+                <img data-dropzone-img src="" alt="Preview belakang" class="img-fluid rounded-2 d-none" style="max-height: 80px; object-fit: contain;">
+                <span data-dropzone-placeholder class="small text-muted"><i class="bi bi-camera fs-5 d-block"></i>Klik / tarik foto</span>
+              </div>
             </div>
             <div class="col-md-4">
               <label class="form-label small fw-semibold">Foto Samping</label>
-              <input type="file" name="photo_side" class="form-control form-control-sm" accept=".jpg,.jpeg,.png,.webp">
+              <input type="file" name="photo_side" id="foundPhotoSide" class="form-control form-control-sm mb-2" accept=".jpg,.jpeg,.png,.webp">
+              <div class="upload-dropzone text-center p-2 d-flex align-items-center justify-content-center" style="height: 96px;" role="button" tabindex="0" data-dropzone="foundPhotoSide">
+                <img data-dropzone-img src="" alt="Preview samping" class="img-fluid rounded-2 d-none" style="max-height: 80px; object-fit: contain;">
+                <span data-dropzone-placeholder class="small text-muted"><i class="bi bi-camera fs-5 d-block"></i>Klik / tarik foto</span>
+              </div>
             </div>
             <div class="col-12">
               <div class="form-check">
