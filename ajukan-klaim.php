@@ -25,6 +25,18 @@ if (in_array($item['status'], ['returned', 'closed'], true)) {
     redirect('detail-barang.php?id=' . $reportId);
 }
 
+// Cegah pengajuan klaim ganda oleh mahasiswa yang sama selama masih pending atau approved
+$activeClaimStmt = $pdo->prepare("SELECT claim_id, claim_status FROM claims WHERE report_id = ? AND user_id = ? AND claim_status IN ('pending', 'approved') LIMIT 1");
+$activeClaimStmt->execute([$reportId, $user['user_id']]);
+$existingActiveClaim = $activeClaimStmt->fetch();
+if ($existingActiveClaim) {
+    $msg = $existingActiveClaim['claim_status'] === 'approved'
+        ? 'Klaim Anda untuk barang ini sudah disetujui. Silakan cek Jadwal Pengambilan.'
+        : 'Anda sudah memiliki pengajuan klaim yang sedang diverifikasi untuk barang ini.';
+    setFlash('warning', $msg);
+    redirect($existingActiveClaim['claim_status'] === 'approved' ? 'jadwal-pengambilan.php' : 'aktivitas.php');
+}
+
 $error = '';
 $claimSuccess = false;
 

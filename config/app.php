@@ -477,6 +477,17 @@ function getUnreadNotificationCount(PDO $pdo, ?int $id, string $role = 'student'
 function addNotification(PDO $pdo, int $targetId, ?int $reportId, string $message, string $targetRole = 'student'): void
 {
     $col = $targetRole === 'admin' ? 'admin_id' : 'user_id';
+    // Cegah duplikasi notifikasi identik dalam 60 detik (misal double-click)
+    if ($reportId !== null) {
+        $dup = $pdo->prepare("SELECT notification_id FROM notifications WHERE $col = ? AND report_id = ? AND message = ? AND created_at >= (NOW() - INTERVAL 60 SECOND) LIMIT 1");
+        $dup->execute([$targetId, $reportId, $message]);
+    } else {
+        $dup = $pdo->prepare("SELECT notification_id FROM notifications WHERE $col = ? AND report_id IS NULL AND message = ? AND created_at >= (NOW() - INTERVAL 60 SECOND) LIMIT 1");
+        $dup->execute([$targetId, $message]);
+    }
+    if ($dup->fetchColumn()) {
+        return;
+    }
     $stmt = $pdo->prepare("INSERT INTO notifications ($col, report_id, message, is_read) VALUES (?, ?, ?, 0)");
     $stmt->execute([$targetId, $reportId, $message]);
 }

@@ -126,8 +126,25 @@ require __DIR__ . '/includes/header_student.php';
         </div>
 
         <div class="d-flex flex-wrap gap-2">
+          <?php
+          $myActiveClaimStatus = null;
+          $curUser = currentUser();
+          if ($curUser && ($curUser['role'] ?? '') === 'student') {
+              $acStmt = $pdo->prepare("SELECT claim_status FROM claims WHERE report_id = ? AND user_id = ? AND claim_status IN ('pending','approved') LIMIT 1");
+              $acStmt->execute([$item['report_id'], $curUser['user_id']]);
+              $myActiveClaimStatus = $acStmt->fetchColumn() ?: null;
+          }
+          ?>
           <?php if ($item['status'] === 'returned' || $item['status'] === 'closed'): ?>
             <button class="btn btn-secondary" disabled>Barang Sudah Dikembalikan</button>
+          <?php elseif ($myActiveClaimStatus === 'approved'): ?>
+            <a href="<?= e(url('jadwal-pengambilan.php')) ?>" class="btn btn-campus-primary px-4">
+              <i class="bi bi-calendar-check me-1"></i> Klaim Disetujui &middot; Lihat Jadwal
+            </a>
+          <?php elseif ($myActiveClaimStatus === 'pending'): ?>
+            <a href="<?= e(url('aktivitas.php')) ?>" class="btn btn-campus-secondary px-4">
+              <i class="bi bi-hourglass-split me-1"></i> Klaim Sedang Diverifikasi
+            </a>
           <?php else: ?>
             <a href="<?= e(url('ajukan-klaim.php?id=' . $item['report_id'])) ?>" class="btn btn-campus-primary px-4">
               <i class="bi bi-patch-check me-1"></i> Ajukan Klaim Barang Ini

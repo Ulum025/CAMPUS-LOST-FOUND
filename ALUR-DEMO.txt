@@ -54,10 +54,11 @@ Data contoh yang sudah siap di database saat mulai demo:
   - LST-0248 (Laptop ASUS Zenbook) -> status: Menunggu Verifikasi
   - FND-0246 (Earbuds putih)       -> status: Dalam Proses Klaim
     (sudah ada klaim pending dari Alya + nota struk-nota.jpg)
-  - FND-0101 (Dompet Hitam)        -> klaim Raka sudah Disetujui
-    (status: Menunggu Pengambilan, siap serah terima!)
-  - FND-0106 (Helm)                -> status: Dipublikasikan
-    (cocok untuk demo ajukan klaim baru dari awal)
+  - FND-0101 (Dompet Hitam)        -> status: Dalam Proses Klaim
+    (klaim Raka sudah Disetujui / Menunggu Pengambilan, siap ubah jadwal & serah terima)
+  - FND-0102 (Botol Minum)         -> status: Dipublikasikan
+    (punya riwayat 1 klaim DITOLAK oleh Dewi lengkap dengan alasan & tombol Ajukan Klaim Ulang)
+  - FND-0106 (Helm)                -> status: Dikembalikan (sudah ada dokumentasi serah terima)
 
 
 2. SKENARIO 1 - ALUR LAPORAN BARANG HILANG
@@ -92,10 +93,14 @@ sisi Mahasiswa.
 
 [B] SISI ADMIN - Cek Notifikasi & Verifikasi Laporan
   1. Di jendela Admin, login dengan admin@ums.ac.id / Admin#2026.
-  2. Klik ikon lonceng di kanan atas -> buka admin/notifikasi.php.
-  3. Klik notifikasi laporan baru tadi (atau klik tombol
-     "Verifikasi Laporan ->").
-     - Notifikasi otomatis ditandai sudah dibaca.
+  2. Klik ikon lonceng berangka merah di kanan atas -> buka admin/notifikasi.php
+     (menu Notifikasi terpisah di sidebar admin sudah dihapus; badge
+     angka diperbarui real-time tiap 5 detik lewat api/notifikasi.php).
+  3. Di halaman notifikasi bergaya kartu, uji filter pill (Semua /
+     Laporan / Klaim / Lainnya), kolom "Cari notifikasi...", atau
+     menu titik tiga -> lalu klik notifikasi laporan baru tadi / tombol
+     "Verifikasi Laporan".
+     - Notifikasi otomatis ditandai sudah dibaca (badge angka berkurang).
      - Sistem langsung mengarahkan ke admin/verifikasi-laporan.php.
   4. Di halaman admin/verifikasi-laporan.php terdapat 2 bagian:
      - Atas : tab & kartu "Verifikasi Baru" (gabungan laporan + klaim
@@ -255,7 +260,10 @@ Bisa langsung didemokan memakai data siap pakai:
 
 [A] SISI ADMIN - Proses Serah Terima
   1. Buka menu "Pengembalian" (admin/pengembalian.php).
-  2. Pada baris Dompet Hitam (FND-0101), klik "Proses Serah Terima".
+  2. (Opsional) Pada baris Dompet Hitam (FND-0101), uji tombol
+     "Ubah Jadwal" untuk mengganti tanggal/jam/lokasi pengambilan ->
+     notifikasi perubahan jadwal otomatis terkirim ke mahasiswa pemilik.
+  3. Pada baris Dompet Hitam (FND-0101), klik "Proses Serah Terima".
      (Untuk data lama berstatus Dikembalikan yang belum punya foto,
      tombolnya bernama "Upload Foto Bukti".)
   3. Cek kolom yang terisi otomatis dari database:
@@ -409,10 +417,14 @@ Ringkasan CRUD per modul:
                             Delete (Admin, tanpa re-auth).
   - Klaim & Verifikasi    : Create (+1 dropzone nota opsional oleh Mhs),
                             Read/Approve/Reject (Admin, tanpa re-auth).
-  - Notifikasi Admin      : Read, Tandai dibaca, klik langsung arahkan
-                            ke halaman tindak lanjut sesuai status.
-  - Pengembalian          : Proses Serah Terima (+KTM/KTP & foto pemilik
+  - Notifikasi Real-Time  : Polling api/notifikasi.php tiap 5 detik,
+                            badge angka merah di header (tanpa menu
+                            sidebar admin), filter/search, tandai dibaca.
+  - Pengembalian          : Ubah Jadwal (+notifikasi mahasiswa) dan
+                            Proses Serah Terima (+KTM/KTP & foto pemilik
                             + WAJIB verifikasi ulang password admin).
+  - Aktivitas Mahasiswa   : Timeline kronologis per laporan & klaim,
+                            catatan/alasan petugas, tombol Ajukan Ulang.
   - Riwayat Pengembalian  : Read, cari/filter tanggal & status, detail
                             2 foto via lihat-dokumen.php, Ekspor CSV.
   - Dokumentasi Identitas : Tersimpan di assets/uploads/handovers/

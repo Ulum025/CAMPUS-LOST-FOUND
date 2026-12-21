@@ -278,4 +278,29 @@ document.addEventListener('DOMContentLoaded', () => {
       }, 120);
     });
   }
+
+  // Pembaruan jumlah notifikasi belum dibaca secara real-time (polling tiap 5 detik)
+  const pollUrl = document.body.dataset.notifPoll;
+  const notifBadges = document.querySelectorAll('[data-notif-badge]');
+  if (pollUrl && notifBadges.length) {
+    const updateNotifBadges = () => {
+      fetch(pollUrl, { credentials: 'same-origin', cache: 'no-store' })
+        .then((res) => (res.ok ? res.json() : null))
+        .then((data) => {
+          if (!data || !data.authenticated) return;
+          const count = parseInt(data.unread, 10) || 0;
+          const label = count > 99 ? '99+' : String(count);
+          notifBadges.forEach((badge) => {
+            badge.textContent = label;
+            badge.classList.toggle('d-none', count <= 0);
+          });
+        })
+        .catch(() => {});
+    };
+
+    setInterval(updateNotifBadges, 5000);
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') updateNotifBadges();
+    });
+  }
 });

@@ -3,6 +3,57 @@ require_once __DIR__ . '/../config/app.php';
 $admin = requireAdmin();
 $pdo = getDbConnection();
 
+// Ubah jadwal pengambilan barang untuk klaim yang sudah disetujui
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update_schedule'], $_POST['claim_id'])) {
+    verifyCsrfOrFail();
+    $cid = (int) $_POST['claim_id'];
+    $newPickupAtRaw = trim($_POST['pickup_at'] ?? '');
+    $newPickupLoc = trim($_POST['pickup_location'] ?? '');
+    $scheduleNote = trim($_POST['schedule_note'] ?? '');
+
+    $clStmt = $pdo->prepare("
+        SELECT cl.*, r.item_name, r.public_code
+        FROM claims cl
+        JOIN reports r ON r.report_id = cl.report_id
+        WHERE cl.claim_id = ?
+        LIMIT 1
+    ");
+    $clStmt->execute([$cid]);
+    $cl = $clStmt->fetch();
+
+    if (!$cl) {
+        setFlash('danger', 'Data klaim tidak ditemukan.');
+    } elseif ($cl['claim_status'] !== 'approved') {
+        setFlash('warning', 'Jadwal hanya dapat diubah untuk klaim yang sedang menunggu pengambilan.');
+    } elseif ($newPickupAtRaw === '' || $newPickupLoc === '') {
+        setFlash('danger', 'Tanggal/jam dan lokasi pengambilan wajib diisi.');
+    } else {
+        $newDt = date('Y-m-d H:i:s', strtotime($newPickupAtRaw));
+        $pdo->prepare('UPDATE claims SET pickup_at = ?, pickup_location = ? WHERE claim_id = ?')
+            ->execute([$newDt, $newPickupLoc, $cid]);
+
+        $jadwalLabel = formatTanggal($newDt) . ', ' . date('H:i', strtotime($newDt)) . ' WIB';
+        logAdminActivity(
+            $pdo,
+            (int) $admin['admin_id'],
+            'RESCHEDULE_PICKUP',
+            "Mengubah jadwal pengambilan klaim #$cid ({$cl['public_code']}) menjadi $jadwalLabel di $newPickupLoc" . ($scheduleNote !== '' ? " | Catatan: $scheduleNote" : ''),
+            'claim',
+            $cid
+        );
+
+        $noteSuffix = $scheduleNote !== '' ? " Catatan: $scheduleNote" : '';
+        addNotification(
+            $pdo,
+            (int) $cl['user_id'],
+            (int) $cl['report_id'],
+            "Jadwal pengambilan {$cl['item_name']} ({$cl['public_code']}) diubah menjadi $jadwalLabel di $newPickupLoc.$noteSuffix"
+        );
+        setFlash('success', "Jadwal pengambilan {$cl['public_code']} berhasil diperbarui dan dikirim ke mahasiswa.");
+    }
+    redirect('admin/pengembalian.php');
+}
+
 // Proses penyimpanan dokumentasi serah terima barang
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['confirm_handover'], $_POST['claim_id'])) {
     verifyCsrfOrFail();
@@ -152,11 +203,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['confirm_handover'], $
 
         $wasAlreadyReturned = $cl['claim_status'] === 'returned';
         if (!$wasAlreadyReturned) {
+            $noteSuffix = $adminNotes !== '' ? " Catatan: $adminNotes" : '';
             addNotification(
                 $pdo,
                 (int) $cl['user_id'],
                 (int) $cl['report_id'],
-                "Barang {$cl['item_name']} ({$cl['public_code']}) telah resmi diserahkan kepada Anda pada " . formatTanggal($handoverDate) . "."
+                "Barang {$cl['item_name']} ({$cl['public_code']}) telah resmi diserahkan kepada Anda pada " . formatTanggal($handoverDate) . ".$noteSuffix"
             );
         }
 
@@ -251,9 +303,14 @@ require __DIR__ . '/../includes/topbar_admin.php';
               </td>
               <td>
                 <?php if ($ret['claim_status'] === 'approved'): ?>
-                  <button type="button" class="btn btn-campus-primary btn-sm" style="background:#2F3185; border-color:#2F3185;" data-bs-toggle="modal" data-bs-target="#handoverModal<?= (int) $ret['claim_id'] ?>">
-                    <i class="bi bi-camera me-1"></i> Proses Serah Terima
-                  </button>
+                  <div class="d-flex flex-wrap gap-1">
+                    <button type="button" class="btn btn-campus-secondary btn-sm text-nowrap" data-bs-toggle="modal" data-bs-target="#rescheduleModal<?= (int) $ret['claim_id'] ?>">
+                      <i class="bi bi-calendar2-event me-1"></i> Ubah Jadwal
+                    </button>
+                    <button type="button" class="btn btn-campus-primary btn-sm text-nowrap" style="background:#2F3185; border-color:#2F3185;" data-bs-toggle="modal" data-bs-target="#handoverModal<?= (int) $ret['claim_id'] ?>">
+                      <i class="bi bi-camera me-1"></i> Proses Serah Terima
+                    </button>
+                  </div>
                 <?php elseif (empty($ret['handover_id'])): ?>
                   <button type="button" class="btn btn-sm" style="background:#FFBB002E; color:#805B00; border:1px solid #FFBB0088; font-weight:600; border-radius:9px;" data-bs-toggle="modal" data-bs-target="#handoverModal<?= (int) $ret['claim_id'] ?>">
                     <i class="bi bi-camera me-1"></i> Upload Foto Bukti
@@ -274,6 +331,49 @@ require __DIR__ . '/../includes/topbar_admin.php';
 
 <?php foreach ($returns as $ret):
   $cid = (int) $ret['claim_id'];
+  if ($ret['claim_status'] === 'approved'):
+?>
+  <!-- Modal Ubah Jadwal Pengambilan -->
+  <div class="modal fade" id="rescheduleModal<?= $cid ?>" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content border-0 rounded-4 overflow-hidden shadow">
+        <div class="modal-accent-bar mt-2" style="background: #FFBB00;"></div>
+        <div class="modal-header border-0 pb-1 justify-content-between align-items-start gap-2">
+          <div>
+            <div class="small fw-bold text-uppercase text-muted" style="font-size: 11px;">PERUBAHAN JADWAL &middot; <?= e($ret['public_code']) ?></div>
+            <h5 class="font-serif-display modal-title mb-0" style="color: #2F3185;">Ubah Jadwal Pengambilan</h5>
+          </div>
+          <button type="button" class="btn-close m-0" data-bs-dismiss="modal" aria-label="Tutup"></button>
+        </div>
+        <form method="post">
+          <?= csrfField() ?>
+          <input type="hidden" name="update_schedule" value="1">
+          <input type="hidden" name="claim_id" value="<?= $cid ?>">
+          <div class="modal-body pt-2 small">
+            <p class="text-muted mb-3">Perubahan jadwal akan langsung dikirim ke notifikasi <strong><?= e($ret['owner_name']) ?></strong>.</p>
+            <div class="mb-2">
+              <label class="form-label fw-semibold">Jadwal pengambilan baru *</label>
+              <input type="datetime-local" name="pickup_at" class="form-control form-control-sm" value="<?= e($ret['pickup_at'] ? date('Y-m-d\TH:i', strtotime($ret['pickup_at'])) : date('Y-m-d\T10:00', strtotime('+1 day'))) ?>" required>
+            </div>
+            <div class="mb-2">
+              <label class="form-label fw-semibold">Lokasi pengambilan *</label>
+              <input type="text" name="pickup_location" class="form-control form-control-sm" value="<?= e($ret['pickup_location'] ?: ($ret['storage_location'] ?: 'Pos Induk Lost & Found (Gedung Rektorat)')) ?>" required>
+            </div>
+            <div>
+              <label class="form-label fw-semibold">Catatan perubahan jadwal (opsional)</label>
+              <textarea name="schedule_note" rows="2" class="form-control form-control-sm" placeholder="Contoh: Pos pindah sementara ke Pos Keamanan Gedung Siti Walidah."></textarea>
+            </div>
+          </div>
+          <div class="modal-footer border-0 pt-0">
+            <button type="button" class="btn btn-campus-secondary btn-sm" data-bs-dismiss="modal">Batal</button>
+            <button type="submit" class="btn btn-campus-primary btn-sm px-3" style="background:#2F3185; border-color:#2F3185;">Simpan &amp; Kirim Notifikasi</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+<?php
+  endif;
   if (empty($ret['handover_id'])):
 ?>
   <!-- Modal Formulir Dokumentasi Serah Terima -->

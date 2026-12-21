@@ -396,7 +396,10 @@ require __DIR__ . '/../includes/topbar_admin.php';
               <td class="small" style="max-width: 260px;">
                 <?= !empty($v['notes']) ? e($v['notes']) : '<span class="text-muted">&ndash;</span>' ?>
               </td>
-              <td class="small text-nowrap"><?= e(formatTanggal($v['verified_at'])) ?>, <?= e(date('H:i', strtotime((string) $v['verified_at']))) ?></td>
+              <td class="small text-nowrap">
+                <div><?= e(formatTanggal($v['verified_at'])) ?>, <?= e(date('H:i', strtotime((string) $v['verified_at']))) ?></div>
+                <div class="text-muted" style="font-size: 11px;">Oleh: <?= e($v['admin_name']) ?></div>
+              </td>
               <td>
                 <button type="button" class="btn btn-campus-mist btn-sm text-nowrap" data-bs-toggle="modal" data-bs-target="#histDetailModal<?= (int) $v['verification_id'] ?>">
                   <i class="bi bi-eye me-1"></i>Detail
