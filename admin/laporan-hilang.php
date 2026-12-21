@@ -189,13 +189,12 @@ require __DIR__ . '/../includes/topbar_admin.php';
             <button type="submit" name="action" value="delete" class="btn btn-campus-danger btn-sm" onclick="return confirm('Hapus laporan kehilangan ini secara permanen?');">
               <i class="bi bi-trash me-1"></i> Hapus
             </button>
-            <div class="d-flex gap-2">
-              <button type="button" class="btn btn-campus-secondary btn-sm" data-bs-dismiss="modal">Tutup</button>
-              <?php if (!in_array($r['status'], ['published', 'claim', 'returned', 'closed'], true)): ?>
+            <?php if (!in_array($r['status'], ['published', 'claim', 'returned', 'closed'], true)): ?>
+              <div class="d-flex gap-2">
                 <button type="submit" name="action" value="reject" class="btn btn-campus-danger btn-sm">Tolak</button>
                 <button type="submit" name="action" value="approve" class="btn btn-campus-primary btn-sm">Setujui &amp; Publikasikan</button>
-              <?php endif; ?>
-            </div>
+              </div>
+            <?php endif; ?>
           </div>
         </form>
       </div>

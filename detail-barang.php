@@ -145,12 +145,12 @@ require __DIR__ . '/includes/header_student.php';
   <div class="modal-dialog modal-lg modal-dialog-centered">
     <div class="modal-content border-0 rounded-4 overflow-hidden">
       <div class="modal-accent-bar mt-2"></div>
-      <div class="modal-header border-0 pb-0">
+      <div class="modal-header border-0 pb-0 justify-content-between align-items-start gap-2">
         <div>
           <div class="small fw-bold text-uppercase text-muted" style="font-size: 11px;">GALERI BARANG TEMUAN</div>
-          <h5 class="font-serif-display modal-title" style="color: var(--warna-ink);"><?= e($item['item_name']) ?></h5>
+          <h5 class="font-serif-display modal-title mb-0" style="color: var(--warna-ink);"><?= e($item['item_name']) ?></h5>
         </div>
-        <button type="button" class="btn btn-campus-mist btn-sm" data-bs-dismiss="modal">&times; Tutup</button>
+        <button type="button" class="btn-close m-0" data-bs-dismiss="modal" aria-label="Tutup"></button>
       </div>
       <div class="modal-body">
         <div class="rounded-4 overflow-hidden text-center p-2" style="background: var(--warna-mist);">

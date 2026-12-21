@@ -222,7 +222,7 @@ require __DIR__ . '/../includes/topbar_admin.php';
         <div class="modal-accent-bar mt-2" style="background: #dc3545;"></div>
         <div class="modal-body text-center p-4">
           <h5 class="font-serif-display mb-2" style="color: var(--warna-ink);">Hapus barang?</h5>
-          <p class="small text-muted mb-3">Data <strong><?= e($it['item_name']) ?></strong> (<?= e($it['public_code']) ?>) akan dihapus permanen.</p>
+          <p class="small text-muted mb-3">Data <strong><?= e($it['item_name']) ?></strong> (<?= e($it['public_code']) ?>) akan dihapus permanen, termasuk dari riwayat <em>Aktivitas Saya</em> mahasiswa.</p>
           <form method="post" class="d-flex justify-content-center gap-2">
             <?= csrfField() ?>
             <input type="hidden" name="crud_action" value="delete">

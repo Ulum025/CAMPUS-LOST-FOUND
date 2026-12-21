@@ -174,7 +174,9 @@ dan keputusan Admin (Setujui/Tolak) langsung terlihat di Mahasiswa.
   4. Cocokkan keterangan pengaju (SoundCore / Putih / TW-88412-ID)
      dengan ciri privat petugas (nomor seri TW-88412-ID).
   5. Pada kartu "Bukti / Nota Pengaju", klik:
-     - "Lihat Bukti" -> menampilkan gambar struk-nota.jpg
+     - "Lihat Bukti" -> membuka modal pratinjau gambar struk-nota.jpg
+       (tutup pakai tombol silang x di pojok kanan atas untuk kembali
+       ke modal klaim)
      - ikon Download -> mengunduh file bukti nota
   6. Isi jadwal & lokasi pengambilan, misal:
      - Jadwal pengambilan : (besok jam 10:00)
@@ -199,7 +201,7 @@ dan keputusan Admin (Setujui/Tolak) langsung terlihat di Mahasiswa.
      - Penjelasan ciri khusus : Helm KYT hitam saya yang diparkir di
        barat Pos Satpam Kampus 2. Tali pengait sedikit tergores dan
        ada stiker kecil di sisi kanan.
-     - Upload nota pembelian (opsional):
+     - Upload keterangan bukti kepemilikan (opsional):
        Hanya ada 1 kotak unggah (klik atau tarik file ke kotak).
        Tarik file data\struk nota.jpg ke kotak -> pratinjau muncul.
        (Format didukung: JPG, PNG, WEBP, PDF maks. 5 MB.)
@@ -215,7 +217,7 @@ dan keputusan Admin (Setujui/Tolak) langsung terlihat di Mahasiswa.
   2. Klik notifikasi klaim baru Helm (FND-0106) -> langsung diarahkan
      ke admin/verifikasi-klaim.php.
   3. Klik "Periksa Klaim" -> lihat kartu "Bukti / Nota Pengaju"
-     (klik "Lihat Bukti" / ikon Download) dan cocokkan ciri privat.
+     (klik "Lihat Bukti" -> tutup pakai tombol x / ikon Download) dan cocokkan ciri privat.
   4. Uji salah satu:
      - Klik "Setujui Klaim" (isi jadwal + lokasi Pos Induk) ->
        muncul di menu "Pengembalian" (status: Menunggu Pengambilan).

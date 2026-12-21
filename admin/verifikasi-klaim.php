@@ -25,7 +25,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['claim_id'], $_POST['d
                 ->execute([$admin['admin_id'], $cl['report_id'], $cid, $notes ?: 'Bukti kepemilikan cocok.']);
 
             logAdminActivity($pdo, (int) $admin['admin_id'], 'APPROVE_CLAIM', "Menyetujui klaim #$cid untuk {$cl['public_code']} ({$cl['item_name']}).", 'claim', $cid);
-            addNotification($pdo, (int) $cl['user_id'], (int) $cl['report_id'], "Klaim Anda untuk {$cl['item_name']} ({$cl['public_code']}) DISETUJUI. Silakan ambil di $pickupLoc.");
+            $noteSuffix = $notes !== '' ? " Catatan: $notes" : '';
+            addNotification($pdo, (int) $cl['user_id'], (int) $cl['report_id'], "Klaim Anda untuk {$cl['item_name']} ({$cl['public_code']}) DISETUJUI. Silakan ambil di $pickupLoc.$noteSuffix");
         } else {
             $pdo->prepare("UPDATE claims SET claim_status = 'rejected' WHERE claim_id = ?")->execute([$cid]);
             $pdo->prepare("UPDATE reports SET status = 'published' WHERE report_id = ? AND status = 'claim'")->execute([$cl['report_id']]);
@@ -145,10 +146,10 @@ require __DIR__ . '/../includes/topbar_admin.php';
                       </div>
                       <div class="d-flex align-items-center gap-2 flex-shrink-0">
                         <?php if ($hasProofPath): ?>
-                          <a href="<?= e($proofUrl) ?>" target="_blank" rel="noopener" class="btn btn-sm d-inline-flex align-items-center gap-1 rounded-3 px-2 py-1" style="border: 1px solid #2455A0; color: #2455A0; background: #fff; font-weight: 600; font-size: 12px;">
+                          <button type="button" class="btn btn-sm d-inline-flex align-items-center gap-1 rounded-3 px-2 py-1" style="border: 1px solid #2455A0; color: #2455A0; background: #fff; font-weight: 600; font-size: 12px;" data-open-proof="#proofPreviewModal<?= (int) $cl['claim_id'] ?>" data-parent-claim="#claimModal<?= (int) $cl['claim_id'] ?>">
                             <i class="bi bi-eye"></i>
                             <span>Lihat Bukti</span>
-                          </a>
+                          </button>
                           <a href="<?= e($proofUrl) ?>" download="<?= e($proofDisplayName) ?>" title="Unduh bukti" class="btn btn-sm d-inline-flex align-items-center justify-content-center rounded-3" style="width: 32px; height: 30px; background: #edf3fa; color: #173b63; border: 1px solid #d5e2f2;">
                             <i class="bi bi-download"></i>
                           </a>
@@ -191,17 +192,86 @@ require __DIR__ . '/../includes/topbar_admin.php';
               </div>
             <?php endif; ?>
           </div>
-          <div class="modal-footer border-0 pt-0">
-            <button type="button" class="btn btn-campus-secondary btn-sm" data-bs-dismiss="modal">Tutup</button>
-            <?php if (!in_array($cl['claim_status'], ['approved', 'returned'], true)): ?>
+          <?php if (!in_array($cl['claim_status'], ['approved', 'returned'], true)): ?>
+            <div class="modal-footer border-0 pt-0">
               <button type="submit" name="decision" value="reject" class="btn btn-campus-danger btn-sm">Tolak Klaim</button>
               <button type="submit" name="decision" value="approve" class="btn btn-campus-primary btn-sm">Setujui Klaim</button>
-            <?php endif; ?>
-          </div>
+            </div>
+          <?php endif; ?>
         </form>
       </div>
     </div>
   </div>
+
+  <?php
+  if (!empty($proof['path'])):
+    $pUrl = url($proof['path']);
+    $pName = $proof['file'] ?: basename($proof['path']);
+    $pExt = strtolower(pathinfo($proof['path'], PATHINFO_EXTENSION));
+  ?>
+    <!-- Modal Pratinjau Bukti Kepemilikan (tutup dengan X untuk kembali ke modal klaim) -->
+    <div class="modal fade" id="proofPreviewModal<?= (int) $cl['claim_id'] ?>" tabindex="-1" aria-hidden="true" data-return-claim="#claimModal<?= (int) $cl['claim_id'] ?>">
+      <div class="modal-dialog modal-lg modal-dialog-centered">
+        <div class="modal-content border-0 rounded-4 overflow-hidden shadow">
+          <div class="modal-accent-bar mt-2"></div>
+          <div class="modal-header border-0 pb-2 justify-content-between align-items-start gap-2">
+            <div>
+              <div class="small fw-bold text-uppercase text-muted" style="font-size: 11px;">BUKTI KEPEMILIKAN &middot; CLM-<?= str_pad((string) $cl['claim_id'], 4, '0', STR_PAD_LEFT) ?></div>
+              <h5 class="font-serif-display modal-title mb-0" style="color: var(--warna-ink);"><?= e($cl['item_name']) ?> &mdash; <?= e($pName) ?></h5>
+            </div>
+            <div class="d-flex align-items-center gap-2 flex-shrink-0">
+              <a href="<?= e($pUrl) ?>" download="<?= e($pName) ?>" class="btn btn-campus-secondary btn-sm text-nowrap">
+                <i class="bi bi-download me-1"></i>Unduh
+              </a>
+              <button type="button" class="btn-close m-0" data-bs-dismiss="modal" aria-label="Tutup"></button>
+            </div>
+          </div>
+          <div class="modal-body pt-0 pb-4">
+            <div class="rounded-4 border overflow-hidden text-center p-2" style="background: var(--warna-mist); min-height: 240px;">
+              <?php if ($pExt === 'pdf'): ?>
+                <iframe src="<?= e($pUrl) ?>" title="Pratinjau bukti PDF" style="width: 100%; height: 480px; border: 0; border-radius: 10px;"></iframe>
+              <?php else: ?>
+                <img src="<?= e($pUrl) ?>" alt="Pratinjau bukti kepemilikan" class="img-fluid rounded-3" style="max-height: 480px; object-fit: contain;">
+              <?php endif; ?>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  <?php endif; ?>
 <?php endforeach; ?>
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  document.querySelectorAll('[data-open-proof]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var parentSel = btn.getAttribute('data-parent-claim');
+      var proofSel = btn.getAttribute('data-open-proof');
+      var parentEl = document.querySelector(parentSel);
+      var proofEl = document.querySelector(proofSel);
+      if (!proofEl) return;
+      var showProof = function () {
+        bootstrap.Modal.getOrCreateInstance(proofEl).show();
+      };
+      if (parentEl && parentEl.classList.contains('show')) {
+        parentEl.addEventListener('hidden.bs.modal', showProof, { once: true });
+        bootstrap.Modal.getOrCreateInstance(parentEl).hide();
+      } else {
+        showProof();
+      }
+    });
+  });
+
+  document.querySelectorAll('[data-return-claim]').forEach(function (proofEl) {
+    proofEl.addEventListener('hidden.bs.modal', function () {
+      var claimSel = proofEl.getAttribute('data-return-claim');
+      var claimEl = document.querySelector(claimSel);
+      if (claimEl) {
+        bootstrap.Modal.getOrCreateInstance(claimEl).show();
+      }
+    });
+  });
+});
+</script>
 
 <?php require __DIR__ . '/../includes/footer_admin.php'; ?>

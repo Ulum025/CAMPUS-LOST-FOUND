@@ -4,7 +4,8 @@ $user = requireLogin();
 $pdo = getDbConnection();
 
 $myReportsStmt = $pdo->prepare("
-    SELECT r.*, c.category_name
+    SELECT r.*, c.category_name,
+           (SELECT v.notes FROM verifications v WHERE v.report_id = r.report_id AND v.verification_type = 'report' ORDER BY v.verified_at DESC LIMIT 1) AS verification_notes
     FROM reports r
     JOIN categories c ON c.category_id = r.category_id
     WHERE r.user_id = ?
@@ -15,7 +16,8 @@ $myReports = $myReportsStmt->fetchAll();
 
 $myClaimsStmt = $pdo->prepare("
     SELECT cl.*, r.item_name, r.public_code, r.location,
-           hr.handover_date, hr.status AS handover_status
+           hr.handover_date, hr.status AS handover_status,
+           (SELECT v.notes FROM verifications v WHERE v.claim_id = cl.claim_id AND v.verification_type = 'claim' ORDER BY v.verified_at DESC LIMIT 1) AS verification_notes
     FROM claims cl
     JOIN reports r ON r.report_id = cl.report_id
     LEFT JOIN handover_records hr ON hr.claim_id = cl.claim_id
@@ -69,7 +71,12 @@ require __DIR__ . '/includes/header_student.php';
                 <td><?= $r['report_type'] === 'lost' ? 'Hilang' : 'Ditemukan' ?></td>
                 <td><?= renderLocationChips($r['location']) ?></td>
                 <td><?= e(formatTanggal($r['report_date'])) ?></td>
-                <td><?= renderStatusBadge($r['status']) ?></td>
+                <td>
+                  <?= renderStatusBadge($r['status']) ?>
+                  <?php if (!empty($r['verification_notes'])): ?>
+                    <div class="small text-muted mt-1" style="font-size: 11.5px;">Catatan petugas: <?= e($r['verification_notes']) ?></div>
+                  <?php endif; ?>
+                </td>
               </tr>
             <?php endforeach; ?>
           </tbody>
@@ -125,7 +132,19 @@ require __DIR__ . '/includes/header_student.php';
                     <span class="small text-muted">-</span>
                   <?php endif; ?>
                 </td>
-                <td><?= renderStatusBadge($cl['claim_status']) ?></td>
+                <td>
+                  <?= renderStatusBadge($cl['claim_status']) ?>
+                  <?php if (!empty($cl['verification_notes'])): ?>
+                    <div class="small text-muted mt-1" style="font-size: 11.5px;">Catatan petugas: <?= e($cl['verification_notes']) ?></div>
+                  <?php endif; ?>
+                  <?php if (in_array($cl['claim_status'], ['approved', 'returned'], true)): ?>
+                    <div class="mt-1">
+                      <a href="<?= e(url('jadwal-pengambilan.php')) ?>" class="btn btn-campus-mist btn-sm py-0 px-2" style="font-size: 11.5px;">
+                        <?= $cl['claim_status'] === 'returned' ? 'Lihat Dokumentasi' : 'Lihat Jadwal' ?> &rarr;
+                      </a>
+                    </div>
+                  <?php endif; ?>
+                </td>
               </tr>
             <?php endforeach; ?>
           </tbody>

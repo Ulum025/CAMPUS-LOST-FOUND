@@ -170,7 +170,7 @@ require __DIR__ . '/includes/header_student.php';
                 <textarea name="claim_description" rows="3" class="form-control" placeholder="Sebutkan isi di dalam barang, goresan unik, atau ciri khusus yang hanya diketahui pemilik..." required></textarea>
               </div>
               <div class="col-12">
-                <label class="form-label small fw-semibold" for="proofFileInput">Upload nota pembelian (opsional)</label>
+                <label class="form-label small fw-semibold" for="proofFileInput">Upload keterangan bukti kepemilikan (opsional)</label>
                 <input type="file" name="proof_file" id="proofFileInput" class="d-none" accept=".jpg,.jpeg,.png,.webp,.pdf">
                 <div id="proofPreviewBox" class="upload-dropzone text-center p-4 d-flex flex-column align-items-center justify-content-center" style="min-height: 140px;" role="button" tabindex="0" data-dropzone="proofFileInput" title="Klik atau tarik file nota ke sini">
                   <img data-dropzone-img src="" alt="Pratinjau bukti/nota" class="img-fluid rounded-2 d-none" style="max-height: 160px; object-fit: contain;">
