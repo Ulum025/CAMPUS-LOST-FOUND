@@ -1,208 +1,418 @@
 ====================================================================
-ALUR DEMO SISTEM CAMPUS LOST & FOUND (UMS)
+ALUR DEMO LENGKAP SISTEM CAMPUS LOST & FOUND (UMS)
 ====================================================================
+Panduan ini disusun urut agar saat presentasi/demo mudah
+membuktikan perubahan status secara langsung (bolak-balik antara
+akun Mahasiswa dan Admin), lengkap dengan contoh isi formulir.
 
-1. INFORMASI AKSES & AKUN DEMO
+
+1. PERSIAPAN, URL AKSES & AKUN DEMO
 --------------------------------------------------------------------
-URL Lokal (XAMPP Port 3307):
+Layanan yang wajib aktif:
+  - Apache & MariaDB pada XAMPP di folder D:\xampp
+  - Port MariaDB XAMPP : 3307 (MySQL lama port 3306 jangan diubah)
+  - Database           : campus_lost_found
+
+URL Lokal:
   - Portal Mahasiswa : http://localhost/campus-lost-found/
+  - Daftar Mahasiswa : http://localhost/campus-lost-found/register.php
   - Halaman Login    : http://localhost/campus-lost-found/login.php
   - Panel Admin      : http://localhost/campus-lost-found/admin/
 
-Akun Role USER (Mahasiswa) - Tabel `users`:
-  - Email    : mahasiswa@ums.ac.id
-  - Password : Mhs#2026!
-
-Akun Role ADMIN (Administrator) - Tabel `admins`:
+Akun Role ADMIN (tabel `admins`):
   - Email    : admin@ums.ac.id
   - Password : Admin#2026
-  - Catatan  : Password admin menggunakan 8-12 karakter dengan kombinasi
-               huruf besar, huruf kecil, angka, dan simbol.
+  - Jabatan  : Satpam Senior (Super Admin)
+  - Catatan  : Aturan password admin 8-12 karakter (kombinasi huruf
+               besar, huruf kecil, angka, dan simbol).
+
+Akun Role USER / Mahasiswa (tabel `users`):
+  - Mahasiswa 1 (Raka Pratama, NIM L300240001):
+      Email    : mahasiswa@ums.ac.id
+      Password : Mhs#2026!
+  - Mahasiswa 2 (Alya Maheswari, NIM L300240011):
+      Email    : alya@ums.ac.id
+      Password : Mhs#2026!
+  - Mahasiswa 3 (Dewi Anggraini, NIM L400240004):
+      Email    : dewi@ums.ac.id
+      Password : Mhs#2026!
+
+File foto contoh siap pakai (folder D:\xampp\htdocs\campus-lost-found\data\):
+  - Dompet.jpg
+  - Helm.jpg
+  - Jam Tangan.jpg
+  - Kunci kos.jpg
+  - stnk.jpg
+  - struk nota.jpg
+
+Tips agar demo enak dilihat:
+  - Buka 2 jendela browser (Normal = Mahasiswa, Incognito = Admin).
+  - Dengan begitu Anda bisa langsung refresh dan membuktikan status
+    berubah real-time tanpa bolak-balik logout/login.
+
+Data contoh yang sudah siap di database saat mulai demo:
+  - LST-0248 (Laptop ASUS Zenbook) -> status: Menunggu Verifikasi
+  - FND-0246 (Earbuds putih)       -> status: Dalam Proses Klaim
+    (sudah ada klaim pending dari Alya + nota struk-nota.jpg)
+  - FND-0101 (Dompet Hitam)        -> klaim Raka sudah Disetujui
+    (status: Menunggu Pengambilan, siap serah terima!)
+  - FND-0106 (Helm)                -> status: Dipublikasikan
+    (cocok untuk demo ajukan klaim baru dari awal)
 
 
-2. ALUR DEMO ROLE USER (MAHASISWA)
+2. SKENARIO 1 - ALUR LAPORAN BARANG HILANG
+   (MAHASISWA -> ADMIN -> CEK BALIK MAHASISWA)
 --------------------------------------------------------------------
-Langkah 1 - Registrasi & Login:
-  1. Buka http://localhost/campus-lost-found/register.php untuk mencoba
-     pendaftaran akun mahasiswa baru (mengisi Nama, NIM, Email, Password).
-     Akun mahasiswa otomatis tersimpan ke tabel `users`.
-  2. Atau buka login.php, pilih peran "Mahasiswa", masukkan:
-     Email: mahasiswa@ums.ac.id | Password: Mhs#2026!
+Tujuan demo: membuktikan laporan baru berstatus "Menunggu Verifikasi",
+muncul di notifikasi Admin, berubah jadi "Dipublikasikan" (atau
+"Ditolak") saat diverifikasi Admin, lalu terlihat berubah lagi di
+sisi Mahasiswa.
 
-Langkah 2 - Menjelajah Beranda & Katalog Barang Temuan:
-  1. Pada Beranda (index.php), lihat daftar "Barang Terbaru Ditemukan"
-     (termasuk foto Dompet, Helm, Jam Tangan, Kunci Kos, STNK Motor, dll).
-  2. Klik "Temukan Barang" (katalog.php) lalu uji filter berdasarkan
-     Nama Barang, Kategori, Lokasi, atau Tanggal.
+[A] SISI MAHASISWA - Kirim Laporan Kehilangan
+  1. Buka login.php -> pilih peran "Mahasiswa" -> login:
+     mahasiswa@ums.ac.id / Mhs#2026!
+     (Opsional: bisa juga coba daftar akun baru di register.php,
+     isi Nama, NIM, Email, Password; tersimpan ke tabel `users`.)
+  2. Klik menu "Laporkan Kehilangan" (lapor-hilang.php).
+  3. Isi formulir dengan contoh berikut:
+     - Nama barang      : Charger Laptop Lenovo
+     - Kategori         : Elektronik
+     - Kampus           : Kampus 2 (Pabelan)
+     - Gedung           : Gedung N (Perpustakaan)
+     - Detail lokasi    : Lantai 2, meja baca ujung utara dekat colokan
+     - Tanggal kejadian : (tanggal hari ini)
+     - Deskripsi barang : Charger hitam 65W ujung Type-C, kabel agak terlipat
+     - Ciri khusus      : Ada selotip putih kecil dekat kepala colokan
+     (Catatan: halaman lapor-hilang.php memang TIDAK memakai upload
+     nota/file; upload nota hanya ada di form ajukan klaim.)
+  4. Klik "Kirim Laporan Kehilangan".
+  5. Buka "Aktivitas saya" (aktivitas.php) -> catat kode laporan baru
+     (misal LST-025x) dan tunjukkan statusnya:
+     [Menunggu Verifikasi] (kuning).
 
-Langkah 3 - Detail Barang & Galeri 3 Sudut:
-  1. Klik salah satu kartu barang (misalnya "Dompet Hitam" atau "Helm").
-  2. Di halaman detail-barang.php, klik tombol sudut foto (Depan, Belakang,
-     Samping) dan tombol "Perbesar" untuk melihat modal galeri.
+[B] SISI ADMIN - Cek Notifikasi & Verifikasi Laporan
+  1. Di jendela Admin, login dengan admin@ums.ac.id / Admin#2026.
+  2. Klik ikon lonceng di kanan atas -> buka admin/notifikasi.php.
+  3. Klik notifikasi laporan baru tadi (atau klik tombol
+     "Verifikasi Laporan ->").
+     - Notifikasi otomatis ditandai sudah dibaca.
+     - Sistem langsung mengarahkan ke admin/verifikasi-laporan.php.
+  4. Pada tabel "Antrean Menunggu Verifikasi", temukan laporan baru
+     (bisa juga sekalian coba LST-0248 Laptop ASUS Zenbook).
+  5. Klik "Setujui" (atau "Tolak" untuk uji penolakan).
+     - Tidak perlu memasukkan ulang password admin.
+  6. Buktikan perubahannya:
+     - Baris laporan hilang dari antrean menunggu verifikasi.
+     - Pada daftar semua laporan, status berubah jadi [Dipublikasikan]
+       (hijau) dan tombol Setujui/Tolak tidak ditampilkan lagi.
 
-Langkah 4 - Melaporkan Barang Hilang:
-  1. Klik menu "Laporkan Kehilangan" (lapor-hilang.php).
-  2. Isi Nama Barang, Kategori, pilih dropdown "Kampus"
-     (Kampus 1 Pabelan / Kampus 2 Pabelan / Kampus 4 FKU/Rusunawa),
-     lalu pilih "Gedung" sesuai kampus, dan isi "Detail lokasi lengkap"
-     (contoh: Lantai 2, Ruang D204 dekat meja depan).
-  3. Isi Tanggal, Deskripsi, dan Ciri Khusus (hanya dilihat petugas),
-     lalu klik "Kirim Laporan Kehilangan".
-
-Langkah 5 - Mengajukan Klaim & Memantau Aktivitas:
-  1. Buka detail barang temuan -> klik "Ajukan Klaim Barang Ini".
-  2. Isi merek, warna, ciri khusus kepemilikan, dan unggah file bukti
-     (nota/foto/KTM), lalu kirim.
-  3. Buka "Aktivitas saya" (aktivitas.php), "Notifikasi" (notifikasi.php),
-     dan "Jadwal Pengambilan" (jadwal-pengambilan.php) untuk memantau status.
-  4. Cek Peta Lokasi Pos di footer bawah halaman (bisa digeser, zoom,
-     dan klik "Lebarkan Peta" atau "Lihat di Google Maps").
+[C] KEMBALI KE MAHASISWA - Buktikan Status Berubah
+  1. Kembali ke jendela Mahasiswa -> refresh aktivitas.php.
+  2. Buktikan status laporan berubah dari [Menunggu Verifikasi]
+     menjadi [Dipublikasikan] (atau [Ditolak] jika tadi ditolak).
+  3. Buka "Notifikasi" (notifikasi.php) -> tunjukkan pesan otomatis
+     bahwa laporan sudah diverifikasi/dipublikasikan.
 
 
-3. ALUR DEMO ROLE ADMIN (ADMINISTRATOR / PETUGAS)
+3. SKENARIO 2 - PENCATATAN BARANG TEMUAN BARU OLEH ADMIN
+   (UPLOAD 3 FOTO SUDUT + PETA LOKASI)
 --------------------------------------------------------------------
-Langkah 1 - Login Admin & Uji Keamanan Brute Force:
-  1. Buka login.php, pilih peran "Admin".
-  2. (Uji keamanan) Coba masukkan password salah 5 kali berturut-turut:
-     sistem akan menampilkan pesan kesalahan generik dan mengunci sementara
-     selama 15 detik.
-  3. Setelah 15 detik, login dengan akun valid:
-     Email: admin@ums.ac.id | Password: Admin#2026
-
-Langkah 2 - Dasbor & Analitik:
-  1. Lihat ringkasan KPI real-time, grafik kategori, tren laporan,
-     dan antrean tindakan di admin/index.php.
-  2. Coba tombol "Ciutkan menu" di sidebar untuk animasi mode penuh/ringkas.
-
-Langkah 3 - Mencatat Barang Temuan & Upload 3 Foto Sudut:
+[A] SISI ADMIN - Catat Penemuan Baru
   1. Buka menu "Laporan penemuan" (admin/laporan-temuan.php).
-  2. Klik "Catat Penemuan Baru", pilih Kampus -> Gedung -> Detail Lokasi,
-     lalu unggah foto Depan, Belakang, dan Samping.
-  3. Setelah disimpan, klik "Pratinjau" untuk melihat foto, dan cek di
-     katalog mahasiswa bahwa barang baru langsung tampil.
+  2. Klik "+ Catat Penemuan Baru".
+  3. Isi formulir dengan contoh berikut:
+     - Nama barang         : Jam Tangan Hitam Casio
+     - Kategori            : Aksesoris
+     - Kampus              : Kampus 1 (Pabelan)
+     - Gedung              : Gedung D (FIK)
+     - Detail lokasi       : Ruang kelas lantai 2, kursi baris belakang
+     - Waktu ditemukan     : (waktu hari ini)
+     - Nama penemu         : Budi (Mahasiswa FIK)
+     - Lokasi penyimpanan  : Pos Induk Lost & Found - Loker B2
+     - Deskripsi barang    : Jam tangan strap karet hitam, kondisi hidup
+     - Ciri khusus privat  : Ada goresan halus di samping tombol kiri
+     - Foto Depan/Belakang/Samping :
+       Klik atau tarik file dari folder data\ (misal Jam Tangan.jpg).
+       Pratinjau langsung muncul di kotak upload.
+     - Centang "Langsung publikasikan ke katalog mahasiswa"
+       * Jika DICENTANG       -> langsung status [Dipublikasikan]
+       * Jika TIDAK dicentang -> masuk [Menunggu Verifikasi] dulu
+  4. Klik "Simpan Penemuan".
+  5. Uji tombol "Pratinjau" di tabel untuk melihat 3 sudut foto,
+     lalu tutup memakai tombol silang (x) di pojok kanan atas modal.
+  6. (Opsional) Uji tombol ikon tempat sampah untuk hapus langsung.
 
-Langkah 4 - Verifikasi Laporan & Klaim (Tanpa Input Ulang Password):
-  1. Buka "Verifikasi laporan" (admin/verifikasi-laporan.php) atau
-     "Laporan kehilangan" (admin/laporan-hilang.php).
-  2. Langsung klik tombol "Setujui" atau "Tolak" (tidak perlu memasukkan
-     password ulang selama sudah login sebagai Admin).
-  3. Jika laporan sudah disetujui/dipublikasikan, tombol Setujui/Tolak
-     otomatis disembunyikan dan tampil keterangan "Sudah Disetujui".
-  4. Buka "Verifikasi klaim" (admin/verifikasi-klaim.php), klik "Periksa Klaim",
-     cocokkan bukti pengaju dengan ciri privat petugas, tentukan jadwal
-     pengambilan, lalu klik "Setujui Klaim" atau "Tolak Klaim".
-
-Langkah 5 - Inventaris & Pengembalian Barang:
-  1. Buka "Inventaris barang" (admin/inventaris.php) untuk menambah, mengedit,
-     atau langsung menghapus data barang (klik Hapus -> Ya, Hapus).
-  2. Buka "Pengembalian" (admin/pengembalian.php) -> klik "Catat Diserahkan"
-     saat barang sudah diambil pemiliknya.
-
-Langkah 6 - Manajemen Admin & Audit Log:
-  1. Buka "Manajemen admin" (admin/manajemen-admin.php) khusus Super Admin:
-     tambah akun petugas baru (password 8-12 karakter kombinasi), edit,
-     reset password, atau nonaktifkan/aktifkan akun admin lain.
-  2. Buka "Audit log" (admin/audit-log.php) untuk melihat seluruh rekaman
-     aktivitas admin (login, gagal login, verifikasi, perubahan akun) yang
-     bersifat read-only.
+[B] SISI MAHASISWA - Cek Katalog, Galeri & Peta Pos
+  1. Di jendela Mahasiswa, buka "Temukan Barang" (katalog.php).
+  2. Uji filter Nama Barang / Kategori / Lokasi / Tanggal.
+  3. Buktikan barang baru yang dicatat Admin langsung tampil di katalog.
+  4. Klik salah satu barang (misal Helm / Dompet Hitam) -> di
+     detail-barang.php uji tombol sudut foto (Depan, Belakang, Samping)
+     dan tombol "Perbesar".
+  5. Scroll ke bagian bawah (footer) -> cek "Lokasi Pos Kehilangan":
+     - Geser dan zoom peta langsung di kotak footer.
+     - Klik "Lebarkan Peta" -> periksa judul di kiri, tombol
+       "Buka di Google Maps ->" dan tombol silang (x) di pojok kanan
+       atas tampil rapi tanpa tumpang tindih.
+     - Klik "Buka di Google Maps ->" untuk memastikan mengarah ke
+       https://maps.app.goo.gl/5PmUQ3GcyX9pmfNL8.
 
 
-4. ALUR PERUBAHAN LABEL / STATUS (7 STATUS BADGE)
+4. SKENARIO 3 - ALUR LENGKAP KLAIM BARANG & UPLOAD NOTA
+   (MAHASISWA -> ADMIN -> CEK BALIK MAHASISWA)
 --------------------------------------------------------------------
-Supaya tidak bingung saat demo, berikut arti setiap label status,
-warna, dan bagaimana status tersebut bisa berubah:
+Tujuan demo: membuktikan 1 kotak unggah nota (klik/tarik-lepas),
+status berubah jadi "Dalam Proses Klaim", Admin melihat/unduh nota,
+dan keputusan Admin (Setujui/Tolak) langsung terlihat di Mahasiswa.
 
-  1. Menunggu Verifikasi (Kuning #FFF1C2 / Teks #805B00)
-     - Muncul otomatis saat Mahasiswa baru mengirim laporan kehilangan
-       atau saat Admin mencatat penemuan tanpa centang "Langsung publikasikan".
-     - Siapa yang mengubah? Hanya Admin di menu "Verifikasi laporan" atau
-       "Laporan kehilangan".
+--- OPSI A: Pakai klaim contoh yang sudah ada di DB (FND-0246) ---
+  1. Di Admin, buka "Notifikasi" (admin/notifikasi.php).
+  2. Klik notifikasi "Klaim baru masuk dari Alya Maheswari untuk
+     Earbuds putih (FND-0246)." -> otomatis diarahkan ke
+     admin/verifikasi-klaim.php.
+  3. Klik "Periksa Klaim" pada baris Earbuds putih (FND-0246).
+  4. Cocokkan keterangan pengaju (SoundCore / Putih / TW-88412-ID)
+     dengan ciri privat petugas (nomor seri TW-88412-ID).
+  5. Pada kartu "Bukti / Nota Pengaju", klik:
+     - "Lihat Bukti" -> menampilkan gambar struk-nota.jpg
+     - ikon Download -> mengunduh file bukti nota
+  6. Isi jadwal & lokasi pengambilan, misal:
+     - Jadwal pengambilan : (besok jam 10:00)
+     - Lokasi pengambilan : Pos Induk Lost & Found (Gedung Rektorat)
+     - Catatan petugas    : Bukti nota dan nomor seri sesuai.
+  7. Klik "Setujui Klaim" -> klaim masuk ke menu "Pengembalian".
+     (Jika memilih "Tolak Klaim", status barang otomatis kembali ke
+     [Dipublikasikan] supaya pemilik asli lain bisa mengklaim.)
+  8. Login sebagai Alya (alya@ums.ac.id / Mhs#2026!) -> buka
+     aktivitas.php, notifikasi.php, dan jadwal-pengambilan.php ->
+     buktikan status berubah menjadi Disetujui beserta jadwal & lokasi.
 
-  2. Terverifikasi (Biru Muda #DCEAFF / Teks #2455A0)
-     - Status opsional yang menandakan data/fisik barang sudah diperiksa
-       petugas sebelum dipublikasikan ke katalog.
-     - Dapat diubah Admin lewat menu "Inventaris barang" (Edit Status).
+--- OPSI B: Buat klaim baru dari awal oleh Mahasiswa (FND-0106) ---
+[A] SISI MAHASISWA (Raka - mahasiswa@ums.ac.id / Mhs#2026!)
+  1. Buka katalog.php -> klik kartu "Helm" (FND-0106, status awal:
+     [Dipublikasikan]).
+  2. Klik "Ajukan Klaim Barang Ini" (ajukan-klaim.php).
+  3. Isi formulir dengan contoh berikut:
+     - Merek (Brand)          : KYT
+     - Warna dominan          : Hitam
+     - Nomor seri (jika ada)  : (kosongkan / opsional)
+     - Penjelasan ciri khusus : Helm KYT hitam saya yang diparkir di
+       barat Pos Satpam Kampus 2. Tali pengait sedikit tergores dan
+       ada stiker kecil di sisi kanan.
+     - Upload nota pembelian (opsional):
+       Hanya ada 1 kotak unggah (klik atau tarik file ke kotak).
+       Tarik file data\struk nota.jpg ke kotak -> pratinjau muncul.
+       (Format didukung: JPG, PNG, WEBP, PDF maks. 5 MB.)
+       Untuk mengganti file, cukup klik kotak lagi.
+     - Catatan bukti pendukung: Nota pembelian helm / foto lama
+  4. Klik "Kirim Pengajuan Klaim".
+  5. Tampil layar konfirmasi "Pengajuan Klaim Sedang Diverifikasi".
+  6. Cek di detail-barang.php & katalog.php -> buktikan status barang
+     otomatis berubah dari [Dipublikasikan] -> [Dalam Proses Klaim].
 
-  3. Dipublikasikan (Hijau #D9F2E3 / Teks #176B40)
-     - Muncul setelah Admin klik "Setujui" pada laporan, ATAU saat Admin
-       mencatat barang temuan dengan centang "Langsung publikasikan".
-     - Barang dengan label ini tampil di Beranda & Katalog Mahasiswa.
-     - Setelah berstatus Dipublikasikan, tombol Setujui/Tolak tidak lagi
-       ditampilkan di daftar verifikasi.
+[B] SISI ADMIN - Periksa & Putuskan Klaim
+  1. Di Admin, klik ikon lonceng -> admin/notifikasi.php.
+  2. Klik notifikasi klaim baru Helm (FND-0106) -> langsung diarahkan
+     ke admin/verifikasi-klaim.php.
+  3. Klik "Periksa Klaim" -> lihat kartu "Bukti / Nota Pengaju"
+     (klik "Lihat Bukti" / ikon Download) dan cocokkan ciri privat.
+  4. Uji salah satu:
+     - Klik "Setujui Klaim" (isi jadwal + lokasi Pos Induk) ->
+       muncul di menu "Pengembalian" (status: Menunggu Pengambilan).
+     - Atau klik "Tolak Klaim" -> barang FND-0106 kembali menjadi
+       [Dipublikasikan] di katalog mahasiswa.
 
-  4. Dalam Proses Klaim (Ungu #E9E2FF / Teks #5136A5)
-     - Berubah otomatis saat ada Mahasiswa yang klik "Ajukan Klaim Barang Ini"
-       pada barang yang sebelumnya berstatus Dipublikasikan.
-     - Siapa yang mengubah berikutnya? Admin di menu "Verifikasi klaim".
-       * Jika Admin klik "Setujui Klaim" -> status klaim menjadi Disetujui
-         dan masuk ke menu "Pengembalian" (beserta jadwal & lokasi ambil).
-       * Jika Admin klik "Tolak Klaim" -> status barang otomatis kembali
-         menjadi "Dipublikasikan" agar pemilik asli lain bisa mengklaim.
+[C] KEMBALI KE MAHASISWA - Buktikan Status Berubah
+  1. Refresh aktivitas.php -> cek status klaim berubah.
+  2. Buka notifikasi.php -> ada notifikasi hasil keputusan Admin.
+  3. Jika disetujui, buka jadwal-pengambilan.php -> kartu Helm
+     muncul lengkap dengan jadwal dan lokasi pengambilan di pos.
 
-  5. Dikembalikan (Toska #CCF0ED / Teks #126B65)
-     - Berubah otomatis saat Admin membuka menu "Pengembalian" lalu klik
-       tombol "Catat Diserahkan" setelah pemilik mengambil barang di pos.
 
-  6. Ditutup (Abu-abu #E8EAED / Teks #454B55)
-     - Status arsip untuk kasus yang sudah selesai atau melewati batas
-       penyimpanan. Dapat diubah manual oleh Admin lewat "Inventaris barang".
+5. SKENARIO 4 - SERAH TERIMA / PENGEMBALIAN BARANG & DOKUMENTASI
+   (ADMIN UPLOAD KTM/KTP + FOTO PEMILIK + RE-AUTH -> CEK MAHASISWA)
+--------------------------------------------------------------------
+Bisa langsung didemokan memakai data siap pakai:
+  - Barang  : Dompet Hitam (FND-0101)
+  - Pemilik : Raka Pratama (L300240001)
+  - Status  : Menunggu Pengambilan (klaim sudah disetujui)
 
-  7. Ditolak (Merah Muda #FCE0E0 / Teks #A52828)
-     - Muncul jika Admin klik "Tolak" pada laporan atau klaim (misalnya
-       data tidak lengkap atau bukti kepemilikan tidak cocok).
+[A] SISI ADMIN - Proses Serah Terima
+  1. Buka menu "Pengembalian" (admin/pengembalian.php).
+  2. Pada baris Dompet Hitam (FND-0101), klik "Proses Serah Terima".
+     (Untuk data lama berstatus Dikembalikan yang belum punya foto,
+     tombolnya bernama "Upload Foto Bukti".)
+  3. Cek kolom yang terisi otomatis dari database:
+     - Nama penerima barang : Raka Pratama
+     - NIM mahasiswa        : L300240001
+     - Admin bertugas       : Admin Kampus
+     - Nama barang          : Dompet Hitam
+     - Kategori barang      : Aksesoris
+     - Tanggal & waktu      : (otomatis waktu sekarang)
+  4. Lengkapi kolom pemeriksaan & bukti wajib:
+     - Jenis identitas yang diperiksa : pilih KTM (atau KTP)
+     - Upload foto / scan KTM atau KTP (WAJIB):
+       Tarik/klik file gambar/PDF ke kotak preview (maks. 5 MB).
+     - Centang kotak kuning:
+       "Identitas asli sesuai dengan data pengaju klaim" (WAJIB).
+     - Upload foto pemilik memegang barang (WAJIB):
+       Tarik/klik file foto (contoh: data\Dompet.jpg, maks. 5 MB).
+     - Catatan serah terima (opsional):
+       Barang diterima lengkap beserta kartu di dalamnya.
+  5. Uji Verifikasi Ulang Password Admin (WAJIB):
+     - Coba masukkan password salah: Salah123!
+     - Klik "Konfirmasi Serah Terima" -> klik OK.
+     - Hasil: penyimpanan DIBATALKAN dan muncul pesan gagal.
+     - Ulangi form dengan password Admin benar: Admin#2026
+     - Klik "Konfirmasi Serah Terima" -> klik OK.
+  6. Buktikan perubahan di sisi Admin:
+     - Status barang berubah dari [Menunggu Pengambilan] menjadi
+       [Dikembalikan] (toska).
+     - Tombol aksi berubah menjadi "Lihat Dokumentasi" (klik untuk
+       melihat foto KTM/KTP & foto pemilik memegang barang).
+     - Buka menu "Riwayat pengembalian" (admin/riwayat-pengembalian.php):
+       * Cari berdasarkan nama barang / nama pemilik / NIM / kode.
+       * Uji filter tanggal & status.
+       * Klik Detail untuk melihat dokumentasi lengkap.
+       * Klik "Ekspor CSV" untuk mengunduh laporan arsip.
 
-Ringkasan Urutan Alur Normal:
+[B] KEMBALI KE MAHASISWA - Buktikan Status & Privasi Dokumen
+  1. Login sebagai Raka (mahasiswa@ums.ac.id / Mhs#2026!).
+  2. Buka jadwal-pengambilan.php -> refresh halaman.
+  3. Buktikan:
+     - Status berubah menjadi [Dikembalikan] dengan tanggal & jenis
+       verifikasi (KTM/KTP).
+     - Bagian "Dokumentasi Serah Terima" tampil (foto serah terima,
+       dokumen identitas, nama admin penyerah, dan catatan).
+     - Mahasiswa tidak memiliki tombol untuk mengubah/menghapusnya.
+  4. Uji blokir klaim ulang: buka detail-barang.php barang FND-0101
+     -> barang yang sudah dikembalikan tidak dapat diklaim lagi.
+  5. Uji privasi dokumen (403 Forbidden):
+     - Salin URL gambar dokumentasi (lihat-dokumen.php?id=...&type=identity).
+     - Buka URL tersebut menggunakan akun mahasiswa lain
+       (alya@ums.ac.id / Mhs#2026!).
+     - Hasil: akses DITOLAK dengan pesan 403 Forbidden.
+
+
+6. SKENARIO 5 - KEAMANAN ADMIN, DASBOR, INVENTARIS & AUDIT LOG
+--------------------------------------------------------------------
+[A] Uji Brute Force Login Admin (Kunci 15 Detik):
+  1. Buka login.php -> pilih peran "Admin".
+  2. Isi email admin@ums.ac.id dan password salah 5 kali berturut-turut.
+  3. Sistem menampilkan pesan error generik & mengunci sementara
+     selama 15 detik (bukan 15 menit).
+  4. Tunggu 15 detik, lalu login normal dengan Admin#2026.
+
+[B] Dasbor Interaktif (admin/index.php):
+  1. Saat dibuka, angka KPI naik (count-up), batang progres mengisi,
+     dan grafik Chart.js muncul dengan animasi.
+  2. Klik salah satu kartu KPI -> langsung berpindah ke halaman terkait.
+  3. Uji tombol "Ciutkan menu" (desktop) atau ikon garis tiga di HP
+     (<992px) untuk melihat mode drawer responsif.
+
+[C] Inventaris Barang (admin/inventaris.php):
+  1. Klik "+ Tambah barang" -> isi data + upload foto lewat kotak
+     klik/tarik-lepas -> simpan.
+  2. Klik "Edit" -> ganti foto barang atau ubah status (misalnya ke
+     [Terverifikasi] atau [Ditutup]) -> simpan.
+  3. Klik "Hapus" -> langsung terhapus (tanpa input ulang password).
+
+[D] Laporan Kehilangan (admin/laporan-hilang.php):
+  1. Uji pencarian & filter status.
+  2. Setujui / Tolak laporan atau klik Hapus langsung.
+
+[E] Manajemen Admin (admin/manajemen-admin.php) - Khusus Super Admin:
+  1. Tambah admin baru (password wajib 8-12 karakter kombinasi huruf
+     besar, huruf kecil, angka, simbol; wajib konfirmasi password
+     admin yang sedang login).
+  2. Admin baru wajib mengganti password awal saat login pertama.
+  3. Edit data, reset password, atau nonaktifkan/aktifkan admin lain.
+     (Akun yang sedang dipakai tidak bisa dinonaktifkan sendiri, dan
+     admin yang berstatus inactive tidak bisa login.)
+
+[F] Audit Log (admin/audit-log.php):
+  1. Tunjukkan rekaman otomatis: gagal login, login, verifikasi
+     laporan, keputusan klaim, serah terima, CRUD inventaris, dan
+     perubahan akun admin.
+  2. Audit log bersifat read-only (tidak ada tombol ubah/hapus).
+
+
+7. DAFTAR 7 STATUS BADGE & URUTAN PERUBAHAN
+--------------------------------------------------------------------
+  1. Menunggu Verifikasi (#FFF1C2 / teks #805B00)
+     - Muncul otomatis saat Mahasiswa kirim laporan kehilangan atau
+       Admin mencatat temuan tanpa centang "Langsung publikasikan".
+     - Diubah oleh Admin di "Verifikasi laporan" / "Laporan kehilangan".
+
+  2. Terverifikasi (#DCEAFF / teks #2455A0)
+     - Status opsional bahwa fisik/data sudah dicek petugas.
+     - Diubah Admin di menu "Inventaris barang" (Edit Status).
+
+  3. Dipublikasikan (#D9F2E3 / teks #176B40)
+     - Muncul setelah Admin klik "Setujui" pada laporan, atau centang
+       "Langsung publikasikan" saat mencatat temuan.
+     - Tampil di Beranda & Katalog Mahasiswa. Tombol Setujui/Tolak
+       otomatis disembunyikan di halaman verifikasi.
+
+  4. Dalam Proses Klaim (#E9E2FF / teks #5136A5)
+     - Berubah otomatis saat Mahasiswa mengajukan klaim.
+     - Diubah Admin di "Verifikasi klaim":
+       * Setujui -> status klaim jadi Disetujui (Menunggu Pengambilan)
+         dan masuk ke menu "Pengembalian".
+       * Tolak   -> status barang kembali ke "Dipublikasikan".
+
+  5. Dikembalikan (#CCF0ED / teks #126B65)
+     - Berubah otomatis setelah Admin melengkapi KTM/KTP + foto pemilik
+       memegang barang + verifikasi ulang password admin, lalu klik
+       "Konfirmasi Serah Terima" di menu "Pengembalian".
+
+  6. Ditutup (#E8EAED / teks #454B55)
+     - Status arsip untuk kasus selesai / lewat batas simpan.
+     - Diubah manual oleh Admin di menu "Inventaris barang".
+
+  7. Ditolak (#FCE0E0 / teks #A52828)
+     - Muncul jika Admin menolak laporan atau klaim (bukti tidak cocok).
+
+Urutan Alur Normal:
   [Laporan Baru]     -> Menunggu Verifikasi
-  [Admin Setujui]    -> Dipublikasikan (tampil di Katalog Mahasiswa)
+  [Admin Setujui]    -> Dipublikasikan (tampil di Katalog)
   [Mahasiswa Klaim]  -> Dalam Proses Klaim
-  [Admin Setujui]    -> Siap Diambil (muncul di menu Pengembalian)
-  [Admin Serahkan]   -> Dikembalikan (selesai)
-  (Alternatif jika ditolak Admin -> Ditolak)
+  [Admin Setujui]    -> Menunggu Pengambilan (di menu Pengembalian)
+  [Admin Serahkan]   -> Dikembalikan + arsip bukti serah terima
+  (Alternatif jika ditolak -> Ditolak / jika klaim ditolak -> kembali Dipublikasikan)
 
 
-5. PROSES BISNIS SISTEM (END-TO-END)
+8. RINGKASAN CRUD, PROTEKSI & CHECKLIST KEAMANAN
 --------------------------------------------------------------------
-Proses A - Penanganan Barang Hilang (Lost Report):
-  1. Mahasiswa menyadari barang hilang lalu mengecek Katalog Barang Temuan.
-  2. Jika belum ditemukan, Mahasiswa login dan mengisi form Lapor Kehilangan
-     (nama barang, kategori, Kampus -> Gedung -> detail lokasi, ciri privat).
-  3. Sistem menyimpan laporan dengan status "Menunggu Verifikasi" dan
-     mengirim notifikasi otomatis ke Admin & Mahasiswa.
-  4. Admin memeriksa kelengkapan laporan di menu "Verifikasi laporan".
-  5. Jika valid -> Admin klik "Setujui" (status menjadi "Dipublikasikan").
-     Jika tidak valid -> Admin klik "Tolak" (status menjadi "Ditolak").
+Ringkasan CRUD per modul:
+  - Inventaris Barang     : Create (+foto), Read, Update (+ganti foto),
+                            Delete (Admin, langsung tanpa re-auth).
+  - Laporan Kehilangan    : Create (Mahasiswa, tanpa upload),
+                            Read/Verify/Delete (Admin, tanpa re-auth).
+  - Laporan Penemuan      : Create (+3 foto), Read (+Pratinjau x),
+                            Delete (Admin, tanpa re-auth).
+  - Klaim & Verifikasi    : Create (+1 dropzone nota opsional oleh Mhs),
+                            Read/Approve/Reject (Admin, tanpa re-auth).
+  - Notifikasi Admin      : Read, Tandai dibaca, klik langsung arahkan
+                            ke halaman tindak lanjut sesuai status.
+  - Pengembalian          : Proses Serah Terima (+KTM/KTP & foto pemilik
+                            + WAJIB verifikasi ulang password admin).
+  - Riwayat Pengembalian  : Read, cari/filter tanggal & status, detail
+                            2 foto via lihat-dokumen.php, Ekspor CSV.
+  - Dokumentasi Identitas : Tersimpan di assets/uploads/handovers/
+                            (diblokir .htaccess, hanya bisa diakses
+                            admin & pemilik lewat lihat-dokumen.php).
+  - Manajemen Admin       : Create, Read, Update, Reset Password,
+                            Aktif/Nonaktifkan (Super Admin + WAJIB
+                            verifikasi ulang password admin).
+  - Audit Log             : Read-only (tercatat otomatis).
 
-Proses B - Penanganan Barang Temuan (Found Report):
-  1. Mahasiswa/warga kampus yang menemukan barang menyerahkannya ke
-     Pos Lost & Found / Pos Keamanan UMS.
-  2. Admin mencatat barang temuan melalui menu "Laporan penemuan"
-     lengkap dengan 3 foto sudut (Depan, Belakang, Samping) dan lokasi
-     penyimpanan di pos.
-  3. Jika dicentang "Langsung publikasikan", barang langsung berstatus
-     "Dipublikasikan" dan muncul di Beranda & Katalog Mahasiswa.
-
-Proses C - Klaim & Pengembalian Barang (Claim & Handover):
-  1. Mahasiswa menemukan barang miliknya di Katalog -> membuka Detail
-     Barang -> klik "Ajukan Klaim Barang Ini".
-  2. Mahasiswa mengisi bukti kepemilikan (merek, warna, no. seri, ciri
-     khusus, dan unggah file bukti). Status barang berubah otomatis
-     menjadi "Dalam Proses Klaim".
-  3. Admin mencocokkan bukti pengaju dengan ciri privat di menu
-     "Verifikasi klaim".
-     - Disetujui -> Admin menentukan jadwal & lokasi pengambilan;
-       barang masuk ke daftar "Pengembalian".
-     - Ditolak   -> status barang kembali ke "Dipublikasikan".
-  4. Pemilik datang ke Pos membawa identitas asli (KTM/KTP). Admin
-     menyerahkan barang lalu klik "Catat Diserahkan" sehingga status
-     berubah menjadi "Dikembalikan" (selesai).
-
-Proses D - Ringkasan CRUD per Modul:
-  - Inventaris Barang  : Create, Read, Update, Delete (penuh).
-  - Laporan Kehilangan : Create (Mahasiswa), Read/Verify/Delete (Admin).
-  - Laporan Penemuan   : Create (+3 foto), Read (+Pratinjau), Delete (Admin).
-  - Klaim & Verifikasi : Create (Mahasiswa), Read/Approve/Reject (Admin).
-  - Pengembalian       : Read & Update status menjadi Dikembalikan (Admin).
-  - Manajemen Admin    : Create, Read, Update, Reset Password,
-                         Aktif/Nonaktifkan (khusus Super Admin).
-  - Audit Log          : Read-only (mencatat aktivitas penting otomatis).
+Checklist keamanan & teknis penting saat demo:
+  - Jangan ubah kolom `password_hash` langsung jadi teks biasa di
+    phpMyAdmin (sistem memakai Argon2id).
+  - Batas gagal login: 5x gagal -> kunci sementara 15 detik.
+  - Batas sesi tidak aktif (idle timeout): 15 menit (otomatis logout).
+  - Semua formulir penting dilindungi token CSRF dan prepared statement.
+  - Folder config/, database/, data/, includes/, dan
+    assets/uploads/handovers/ dilindungi file .htaccess.
 ====================================================================

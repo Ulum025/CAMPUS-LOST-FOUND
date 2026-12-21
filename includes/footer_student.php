@@ -90,14 +90,14 @@
   <div class="modal-dialog modal-xl modal-dialog-centered">
     <div class="modal-content border-0 rounded-4 overflow-hidden">
       <div class="modal-accent-bar mt-2"></div>
-      <div class="modal-header border-0 pb-2">
-        <div>
+      <div class="modal-header border-0 pb-2 justify-content-between align-items-start flex-wrap gap-2">
+        <div class="me-auto" style="min-width: 0;">
           <div class="small fw-bold text-uppercase text-muted" style="font-size: 11px;">POS KEAMANAN &amp; LOST &amp; FOUND</div>
-          <h5 class="font-serif-display modal-title" style="color: var(--warna-ink);">Lokasi Pos Kehilangan UMS</h5>
+          <h5 class="font-serif-display modal-title mb-0" style="color: var(--warna-ink);">Lokasi Pos Kehilangan UMS</h5>
         </div>
-        <div class="d-flex gap-2 align-items-center">
-          <a href="https://maps.app.goo.gl/5PmUQ3GcyX9pmfNL8" target="_blank" rel="noopener" class="btn btn-campus-primary btn-sm">Buka di Google Maps &rarr;</a>
-          <button type="button" class="btn btn-campus-mist btn-sm" data-bs-dismiss="modal">&times; Tutup</button>
+        <div class="d-flex gap-3 align-items-center flex-shrink-0">
+          <a href="https://maps.app.goo.gl/5PmUQ3GcyX9pmfNL8" target="_blank" rel="noopener" class="btn btn-campus-primary btn-sm text-nowrap">Buka di Google Maps &rarr;</a>
+          <button type="button" class="btn-close m-0" data-bs-dismiss="modal" aria-label="Tutup"></button>
         </div>
       </div>
       <div class="modal-body pt-0">

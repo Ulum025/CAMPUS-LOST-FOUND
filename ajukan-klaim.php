@@ -170,25 +170,18 @@ require __DIR__ . '/includes/header_student.php';
                 <textarea name="claim_description" rows="3" class="form-control" placeholder="Sebutkan isi di dalam barang, goresan unik, atau ciri khusus yang hanya diketahui pemilik..." required></textarea>
               </div>
               <div class="col-12">
-                <label class="form-label small fw-semibold">Upload nota pembelian (opsional)</label>
-                <div class="p-3 rounded-3 border bg-light">
-                  <div class="row g-3 align-items-center">
-                    <div class="col-md-7">
-                      <input type="file" name="proof_file" id="proofFileInput" class="form-control" accept=".jpg,.jpeg,.png,.webp,.pdf">
-                      <div class="small text-muted mt-1">
-                        <i class="bi bi-paperclip me-1"></i>Bukti pendukung kepemilikan barang (nota pembelian, foto barang, atau KTM) &middot; JPG, PNG, WEBP, PDF maks. 5 MB.
-                      </div>
-                    </div>
-                    <div class="col-md-5">
-                      <div id="proofPreviewBox" class="upload-dropzone text-center p-2 d-flex align-items-center justify-content-center" style="min-height: 110px;" role="button" tabindex="0" data-dropzone="proofFileInput" title="Klik atau tarik file nota ke sini">
-                        <img data-dropzone-img src="" alt="Pratinjau bukti/nota" class="img-fluid rounded-2 d-none" style="max-height: 100px; object-fit: contain;">
-                        <div data-dropzone-placeholder class="small text-muted">
-                          <i class="bi bi-file-earmark-arrow-up fs-4 d-block mb-1"></i>
-                          Klik / tarik file ke sini
-                        </div>
-                      </div>
-                    </div>
+                <label class="form-label small fw-semibold" for="proofFileInput">Upload nota pembelian (opsional)</label>
+                <input type="file" name="proof_file" id="proofFileInput" class="d-none" accept=".jpg,.jpeg,.png,.webp,.pdf">
+                <div id="proofPreviewBox" class="upload-dropzone text-center p-4 d-flex flex-column align-items-center justify-content-center" style="min-height: 140px;" role="button" tabindex="0" data-dropzone="proofFileInput" title="Klik atau tarik file nota ke sini">
+                  <img data-dropzone-img src="" alt="Pratinjau bukti/nota" class="img-fluid rounded-2 d-none" style="max-height: 160px; object-fit: contain;">
+                  <div data-dropzone-placeholder class="small text-muted">
+                    <i class="bi bi-cloud-arrow-up fs-2 d-block mb-1 text-primary"></i>
+                    <span class="fw-semibold d-block" style="color: var(--warna-ink);">Klik atau tarik file ke sini</span>
+                    <span class="d-block mt-1">Klik lagi untuk mengganti file yang sudah dipilih</span>
                   </div>
+                </div>
+                <div class="small text-muted mt-2">
+                  <i class="bi bi-paperclip me-1"></i>Bukti pendukung kepemilikan barang (nota pembelian, foto barang, atau KTM) &middot; JPG, PNG, WEBP, PDF maks. 5 MB.
                 </div>
               </div>
               <div class="col-12">
