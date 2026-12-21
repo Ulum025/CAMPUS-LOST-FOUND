@@ -47,6 +47,31 @@ require __DIR__ . '/includes/header_student.php';
                 <?= renderStatusBadge($s['claim_status']) ?>
               </div>
               <h3 class="font-serif-display h4 mb-2" style="color: var(--warna-ink);"><?= e($s['item_name']) ?></h3>
+              <?php
+              $isDone = $s['claim_status'] === 'returned';
+              $steps = [
+                ['label' => 'Klaim Dikirim', 'done' => true],
+                ['label' => 'Disetujui', 'done' => true],
+                ['label' => 'Ambil di Pos', 'done' => $isDone, 'current' => !$isDone],
+                ['label' => 'Dikembalikan', 'done' => $isDone],
+              ];
+              ?>
+              <div class="d-flex align-items-center justify-content-between gap-1 my-3 px-1">
+                <?php foreach ($steps as $i => $st):
+                  $circleBg = $st['done'] ? '#1CBDB3' : (!empty($st['current']) ? '#2F3185' : '#dce4ee');
+                  $circleColor = ($st['done'] || !empty($st['current'])) ? '#fff' : '#6c7a8d';
+                ?>
+                  <div class="text-center flex-fill" style="min-width: 0;">
+                    <div class="d-inline-flex align-items-center justify-content-center rounded-circle fw-bold mb-1" style="width: 24px; height: 24px; font-size: 11px; background: <?= $circleBg ?>; color: <?= $circleColor ?>;">
+                      <?= $st['done'] ? '<i class="bi bi-check-lg"></i>' : ($i + 1) ?>
+                    </div>
+                    <div class="text-truncate" style="font-size: 10.5px; color: <?= ($st['done'] || !empty($st['current'])) ? '#203b60' : '#6c7a8d' ?>; font-weight: <?= !empty($st['current']) ? '700' : '500' ?>;"><?= e($st['label']) ?></div>
+                  </div>
+                  <?php if ($i < count($steps) - 1): ?>
+                    <div style="height: 2px; flex: 0 0 12px; margin-bottom: 16px; background: <?= $st['done'] ? '#1CBDB3' : '#dce4ee' ?>;"></div>
+                  <?php endif; ?>
+                <?php endforeach; ?>
+              </div>
               <div class="small text-muted d-flex flex-column gap-1">
                 <div><i class="bi bi-calendar-event me-2 text-primary"></i><strong>Jadwal:</strong> <?= e($s['pickup_at'] ? date('d M Y, H:i', strtotime($s['pickup_at'])) . ' WIB' : 'Segera konfirmasi di pos') ?></div>
                 <div><i class="bi bi-geo-alt me-2 text-primary"></i><strong>Lokasi:</strong> <?= e($s['pickup_location'] ?: ($s['storage_location'] ?: 'Pos Induk Lost & Found')) ?></div>

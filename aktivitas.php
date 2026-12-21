@@ -15,7 +15,7 @@ $myReportsStmt->execute([$user['user_id']]);
 $myReports = $myReportsStmt->fetchAll();
 
 $myClaimsStmt = $pdo->prepare("
-    SELECT cl.*, r.item_name, r.public_code, r.location,
+    SELECT cl.*, r.item_name, r.public_code, r.location, r.status AS report_status,
            hr.handover_date, hr.status AS handover_status,
            (SELECT v.notes FROM verifications v WHERE v.claim_id = cl.claim_id AND v.verification_type = 'claim' ORDER BY v.verified_at DESC LIMIT 1) AS verification_notes
     FROM claims cl
@@ -76,6 +76,13 @@ require __DIR__ . '/includes/header_student.php';
                   <?php if (!empty($r['verification_notes'])): ?>
                     <div class="small text-muted mt-1" style="font-size: 11.5px;">Catatan petugas: <?= e($r['verification_notes']) ?></div>
                   <?php endif; ?>
+                  <?php if ($r['status'] === 'rejected'): ?>
+                    <div class="mt-1">
+                      <a href="<?= e(url('lapor-hilang.php')) ?>" class="btn btn-campus-danger btn-sm py-0 px-2" style="font-size: 11.5px;">
+                        Ajukan Ulang &rarr;
+                      </a>
+                    </div>
+                  <?php endif; ?>
                 </td>
               </tr>
             <?php endforeach; ?>
@@ -134,6 +141,17 @@ require __DIR__ . '/includes/header_student.php';
                 </td>
                 <td>
                   <?= renderStatusBadge($cl['claim_status']) ?>
+                  <?php
+                  $stageText = match ($cl['claim_status']) {
+                      'pending'  => 'Menunggu pemeriksaan petugas',
+                      'approved' => 'Siap diambil di pos sesuai jadwal',
+                      'returned' => 'Selesai dikembalikan ke pemilik',
+                      'rejected' => 'Ditolak — ajukan klaim ulang',
+                      default    => '',
+                  };
+                  if ($stageText !== ''): ?>
+                    <div class="small text-muted mt-1" style="font-size: 11px;"><?= e($stageText) ?></div>
+                  <?php endif; ?>
                   <?php if (!empty($cl['verification_notes'])): ?>
                     <div class="small text-muted mt-1" style="font-size: 11.5px;">Catatan petugas: <?= e($cl['verification_notes']) ?></div>
                   <?php endif; ?>
@@ -141,6 +159,12 @@ require __DIR__ . '/includes/header_student.php';
                     <div class="mt-1">
                       <a href="<?= e(url('jadwal-pengambilan.php')) ?>" class="btn btn-campus-mist btn-sm py-0 px-2" style="font-size: 11.5px;">
                         <?= $cl['claim_status'] === 'returned' ? 'Lihat Dokumentasi' : 'Lihat Jadwal' ?> &rarr;
+                      </a>
+                    </div>
+                  <?php elseif ($cl['claim_status'] === 'rejected' && !in_array($cl['report_status'], ['returned', 'closed'], true)): ?>
+                    <div class="mt-1">
+                      <a href="<?= e(url('detail-barang.php?id=' . (int) $cl['report_id'])) ?>" class="btn btn-campus-danger btn-sm py-0 px-2" style="font-size: 11.5px;">
+                        Ajukan Klaim Ulang &rarr;
                       </a>
                     </div>
                   <?php endif; ?>

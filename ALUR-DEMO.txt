@@ -97,21 +97,27 @@ sisi Mahasiswa.
      "Verifikasi Laporan ->").
      - Notifikasi otomatis ditandai sudah dibaca.
      - Sistem langsung mengarahkan ke admin/verifikasi-laporan.php.
-  4. Pada tabel "Antrean Menunggu Verifikasi", temukan laporan baru
-     (bisa juga sekalian coba LST-0248 Laptop ASUS Zenbook).
-  5. Klik "Setujui" (atau "Tolak" untuk uji penolakan).
-     - Tidak perlu memasukkan ulang password admin.
+  4. Di halaman admin/verifikasi-laporan.php terdapat 2 bagian:
+     - Atas : tab & kartu "Verifikasi Baru" (gabungan laporan + klaim
+       yang masih menunggu, lengkap dengan tombol Lihat, Setujui, Tolak).
+     - Bawah: "Riwayat Verifikasi" (read-only + filter Jenis, Status,
+       dan rentang tanggal).
+     Temukan laporan baru (atau LST-0248 Laptop ASUS Zenbook).
+  5. Klik "Setujui" (langsung terpublikasi tanpa input ulang password),
+     atau klik "Tolak" -> muncul modal "Tolak Verifikasi" (WAJIB isi
+     alasan penolakan -> klik "Konfirmasi Penolakan").
   6. Buktikan perubahannya:
-     - Baris laporan hilang dari antrean menunggu verifikasi.
-     - Pada daftar semua laporan, status berubah jadi [Dipublikasikan]
-       (hijau) dan tombol Setujui/Tolak tidak ditampilkan lagi.
+     - Baris laporan pindah dari "Verifikasi Baru" ke "Riwayat Verifikasi".
+     - Jika ditolak, laporan TIDAK bisa diubah ulang oleh admin;
+       mahasiswa harus mengajukan ulang laporan baru.
 
 [C] KEMBALI KE MAHASISWA - Buktikan Status Berubah
   1. Kembali ke jendela Mahasiswa -> refresh aktivitas.php.
   2. Buktikan status laporan berubah dari [Menunggu Verifikasi]
-     menjadi [Dipublikasikan] (atau [Ditolak] jika tadi ditolak).
-  3. Buka "Notifikasi" (notifikasi.php) -> tunjukkan pesan otomatis
-     bahwa laporan sudah diverifikasi/dipublikasikan.
+     menjadi [Dipublikasikan] (atau [Ditolak] + catatan alasan admin
+     + tombol "Ajukan Ulang ->" ke lapor-hilang.php).
+  3. Buka "Notifikasi" (notifikasi.php) -> klik notifikasi untuk
+     langsung diarahkan ke aktivitas.php / jadwal-pengambilan.php.
 
 
 3. SKENARIO 2 - PENCATATAN BARANG TEMUAN BARU OLEH ADMIN
@@ -182,12 +188,15 @@ dan keputusan Admin (Setujui/Tolak) langsung terlihat di Mahasiswa.
      - Jadwal pengambilan : (besok jam 10:00)
      - Lokasi pengambilan : Pos Induk Lost & Found (Gedung Rektorat)
      - Catatan petugas    : Bukti nota dan nomor seri sesuai.
-  7. Klik "Setujui Klaim" -> klaim masuk ke menu "Pengembalian".
-     (Jika memilih "Tolak Klaim", status barang otomatis kembali ke
-     [Dipublikasikan] supaya pemilik asli lain bisa mengklaim.)
+  7. Klik "Setujui Klaim" -> klaim pindah ke Riwayat Verifikasi dan
+     masuk ke menu "Pengembalian".
+     (Jika klik "Tolak Klaim", muncul modal "Tolak Verifikasi" yang
+     mewajibkan alasan penolakan; setelah dikonfirmasi, status barang
+     otomatis kembali ke [Dipublikasikan] dan klaim tidak bisa diubah
+     ulang — mahasiswa harus mengajukan klaim baru.)
   8. Login sebagai Alya (alya@ums.ac.id / Mhs#2026!) -> buka
-     aktivitas.php, notifikasi.php, dan jadwal-pengambilan.php ->
-     buktikan status berubah menjadi Disetujui beserta jadwal & lokasi.
+     aktivitas.php, notifikasi.php (berisi jadwal + lokasi + catatan
+     petugas), dan jadwal-pengambilan.php (stepper progres 4 langkah).
 
 --- OPSI B: Buat klaim baru dari awal oleh Mahasiswa (FND-0106) ---
 [A] SISI MAHASISWA (Raka - mahasiswa@ums.ac.id / Mhs#2026!)
@@ -221,14 +230,19 @@ dan keputusan Admin (Setujui/Tolak) langsung terlihat di Mahasiswa.
   4. Uji salah satu:
      - Klik "Setujui Klaim" (isi jadwal + lokasi Pos Induk) ->
        muncul di menu "Pengembalian" (status: Menunggu Pengambilan).
-     - Atau klik "Tolak Klaim" -> barang FND-0106 kembali menjadi
-       [Dipublikasikan] di katalog mahasiswa.
+     - Atau klik "Tolak Klaim" (wajib isi alasan di modal Tolak
+       Verifikasi) -> barang kembali ke [Dipublikasikan], dan di
+       aktivitas mahasiswa tampil tombol "Ajukan Klaim Ulang ->".
 
 [C] KEMBALI KE MAHASISWA - Buktikan Status Berubah
-  1. Refresh aktivitas.php -> cek status klaim berubah.
-  2. Buka notifikasi.php -> ada notifikasi hasil keputusan Admin.
-  3. Jika disetujui, buka jadwal-pengambilan.php -> kartu Helm
-     muncul lengkap dengan jadwal dan lokasi pengambilan di pos.
+  1. Refresh aktivitas.php -> cek status klaim, catatan petugas, dan
+     tombol cepat ("Lihat Jadwal ->" / "Lihat Dokumentasi ->" /
+     "Ajukan Klaim Ulang ->").
+  2. Buka notifikasi.php -> pesan sudah memuat jadwal WIB, lokasi
+     pos, catatan petugas (atau alasan penolakan wajib), dan bisa diklik.
+  3. Jika disetujui, buka jadwal-pengambilan.php -> tampil stepper
+     progres 4 langkah (Klaim Dikirim -> Disetujui -> Ambil di Pos ->
+     Dikembalikan) beserta jadwal & lokasi pengambilan.
 
 
 5. SKENARIO 4 - SERAH TERIMA / PENGEMBALIAN BARANG & DOKUMENTASI

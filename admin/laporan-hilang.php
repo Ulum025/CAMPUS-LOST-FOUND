@@ -20,19 +20,27 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'], $_POST['rep
             setFlash('success', "Laporan kehilangan {$rep['public_code']} berhasil dihapus.");
             redirect('admin/laporan-hilang.php');
         }
+        if (!in_array($rep['status'], ['pending', 'verified'], true)) {
+            setFlash('warning', "Laporan {$rep['public_code']} sudah diproses sebelumnya dan tidak dapat diubah ulang.");
+            redirect('admin/laporan-hilang.php');
+        }
+        if ($action === 'reject' && $notes === '') {
+            setFlash('danger', 'Alasan penolakan wajib diisi agar mahasiswa dapat memperbaiki pengajuannya.');
+            redirect('admin/laporan-hilang.php');
+        }
         $newStatus = $action === 'approve' ? 'published' : 'rejected';
         $verStatus = $action === 'approve' ? 'approved' : 'rejected';
         $pdo->prepare('UPDATE reports SET status = ? WHERE report_id = ?')->execute([$newStatus, $rid]);
         $pdo->prepare("INSERT INTO verifications (admin_id, report_id, verification_type, verification_status, notes, check_method) VALUES (?, ?, 'report', ?, ?, 'document')")
-            ->execute([$admin['admin_id'], $rid, $verStatus, $notes]);
+            ->execute([$admin['admin_id'], $rid, $verStatus, $notes !== '' ? $notes : null]);
 
-        logAdminActivity($pdo, (int) $admin['admin_id'], 'VERIFY_LOST_REPORT', "Laporan kehilangan {$rep['public_code']} diubah menjadi $newStatus.", 'report', $rid);
+        logAdminActivity($pdo, (int) $admin['admin_id'], 'VERIFY_LOST_REPORT', "Laporan kehilangan {$rep['public_code']} diubah menjadi $newStatus" . ($notes !== '' ? " | Catatan: $notes" : ''), 'report', $rid);
 
         $msg = $action === 'approve'
             ? "Laporan kehilangan {$rep['item_name']} ({$rep['public_code']}) telah diverifikasi dan dipublikasikan."
-            : "Laporan kehilangan {$rep['item_name']} ({$rep['public_code']}) ditolak. Catatan: " . ($notes ?: 'Data belum lengkap.');
+            : "Laporan kehilangan {$rep['item_name']} ({$rep['public_code']}) ditolak. Alasan: $notes. Silakan ajukan laporan ulang dengan data yang lebih lengkap.";
         addNotification($pdo, (int) $rep['user_id'], $rid, $msg);
-        setFlash('success', 'Keputusan verifikasi laporan berhasil dicatat.');
+        setFlash('success', $action === 'approve' ? 'Laporan berhasil disetujui dan dipublikasikan.' : 'Laporan ditolak. Alasan telah dikirim ke mahasiswa.');
     }
     redirect('admin/laporan-hilang.php');
 }
@@ -178,10 +186,14 @@ require __DIR__ . '/../includes/topbar_admin.php';
                 <div class="fw-semibold"><?= nl2br(e($r['private_details'])) ?></div>
               <?php endif; ?>
             </div>
-            <?php if (!in_array($r['status'], ['published', 'claim', 'returned', 'closed'], true)): ?>
+            <?php if ($r['status'] === 'rejected'): ?>
+              <div class="p-2 px-3 rounded-3 small mt-2" style="background:#FCE0E0; color:#A52828;">
+                <i class="bi bi-info-circle me-1"></i>Laporan sudah ditolak. Mahasiswa harus mengajukan ulang laporan baru.
+              </div>
+            <?php elseif (in_array($r['status'], ['pending', 'verified'], true)): ?>
               <div class="mt-2">
-                <label class="form-label small fw-semibold">Catatan verifikasi</label>
-                <textarea name="notes" rows="2" class="form-control" placeholder="Opsional untuk persetujuan, wajib jika ditolak..."></textarea>
+                <label class="form-label small fw-semibold">Catatan persetujuan (opsional)</label>
+                <textarea name="notes" rows="2" class="form-control" placeholder="Catatan tambahan jika disetujui..."></textarea>
               </div>
             <?php endif; ?>
           </div>
@@ -189,9 +201,9 @@ require __DIR__ . '/../includes/topbar_admin.php';
             <button type="submit" name="action" value="delete" class="btn btn-campus-danger btn-sm" onclick="return confirm('Hapus laporan kehilangan ini secara permanen?');">
               <i class="bi bi-trash me-1"></i> Hapus
             </button>
-            <?php if (!in_array($r['status'], ['published', 'claim', 'returned', 'closed'], true)): ?>
+            <?php if (in_array($r['status'], ['pending', 'verified'], true)): ?>
               <div class="d-flex gap-2">
-                <button type="submit" name="action" value="reject" class="btn btn-campus-danger btn-sm">Tolak</button>
+                <button type="button" class="btn btn-campus-danger btn-sm" data-open-reject-lost data-report-id="<?= (int) $r['report_id'] ?>" data-label="<?= e($r['public_code'] . ' · ' . $r['item_name']) ?>" data-parent="#lostDetailModal<?= (int) $r['report_id'] ?>">Tolak</button>
                 <button type="submit" name="action" value="approve" class="btn btn-campus-primary btn-sm">Setujui &amp; Publikasikan</button>
               </div>
             <?php endif; ?>
@@ -201,5 +213,66 @@ require __DIR__ . '/../includes/topbar_admin.php';
     </div>
   </div>
 <?php endforeach; ?>
+
+<!-- Modal Tolak Verifikasi (Wajib Alasan) -->
+<div class="modal fade" id="rejectLostModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content border-0 rounded-4 overflow-hidden shadow">
+      <div class="modal-accent-bar mt-2" style="background: #dc3545;"></div>
+      <div class="modal-header border-0 pb-1 justify-content-between align-items-start gap-2">
+        <div>
+          <h5 class="font-serif-display modal-title mb-1" style="color: var(--warna-ink);">Tolak Verifikasi</h5>
+          <p class="small text-muted mb-0">Berikan alasan agar mahasiswa dapat memperbaiki pengajuannya.</p>
+        </div>
+        <button type="button" class="btn-close m-0" data-bs-dismiss="modal" aria-label="Tutup"></button>
+      </div>
+      <form method="post">
+        <?= csrfField() ?>
+        <input type="hidden" name="action" value="reject">
+        <input type="hidden" name="report_id" id="rejectLostReportId" value="">
+        <div class="modal-body pt-2">
+          <div class="small fw-semibold px-3 py-2 rounded-3 bg-light border mb-3" id="rejectLostLabel" style="color: var(--warna-ink);">-</div>
+          <label for="rejectLostReason" class="form-label small fw-semibold d-flex align-items-center gap-2">
+            <span>Alasan penolakan</span>
+            <span class="badge rounded-pill" style="background:#FCE0E0; color:#A52828; font-size: 10.5px;">Wajib</span>
+          </label>
+          <textarea name="notes" id="rejectLostReason" rows="3" class="form-control" placeholder="Contoh: Informasi lokasi kehilangan belum lengkap. Mohon cantumkan gedung dan area kejadian." required></textarea>
+        </div>
+        <div class="modal-footer border-0 pt-0">
+          <button type="button" class="btn btn-campus-secondary btn-sm" data-bs-dismiss="modal">Batal</button>
+          <button type="submit" class="btn btn-campus-danger btn-sm px-3">Konfirmasi Penolakan</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  var rejModal = document.getElementById('rejectLostModal');
+  var rejId = document.getElementById('rejectLostReportId');
+  var rejLabel = document.getElementById('rejectLostLabel');
+  var rejReason = document.getElementById('rejectLostReason');
+
+  document.querySelectorAll('[data-open-reject-lost]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var parentEl = document.querySelector(btn.getAttribute('data-parent'));
+      rejId.value = btn.getAttribute('data-report-id');
+      rejLabel.textContent = btn.getAttribute('data-label') || '-';
+      rejReason.value = '';
+      var showReject = function () {
+        bootstrap.Modal.getOrCreateInstance(rejModal).show();
+        setTimeout(function () { rejReason.focus(); }, 250);
+      };
+      if (parentEl && parentEl.classList.contains('show')) {
+        parentEl.addEventListener('hidden.bs.modal', showReject, { once: true });
+        bootstrap.Modal.getOrCreateInstance(parentEl).hide();
+      } else {
+        showReject();
+      }
+    });
+  });
+});
+</script>
 
 <?php require __DIR__ . '/../includes/footer_admin.php'; ?>
