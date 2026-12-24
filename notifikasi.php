@@ -1,6 +1,6 @@
 <?php
 require_once __DIR__ . '/config/app.php';
-$user = requireLogin();
+$user = requireStudent('admin/notifikasi.php', 'Dialihkan ke Notifikasi Petugas karena Anda masuk sebagai Admin.');
 $pdo = getDbConnection();
 
 function classifyStudentNotif(array $n): string

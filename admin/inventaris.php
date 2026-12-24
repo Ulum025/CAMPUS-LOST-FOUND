@@ -22,19 +22,24 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $rid = (int) $pdo->lastInsertId();
 
         $photoUrl = 'assets/images/imgFotoDompetHitam.png';
-        if (!empty($_FILES['item_photo']['name']) && ($_FILES['item_photo']['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_OK) {
+        $uploadWarn = '';
+        if (!empty($_FILES['item_photo']['name']) && ($_FILES['item_photo']['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE) {
             $ext = strtolower(pathinfo($_FILES['item_photo']['name'], PATHINFO_EXTENSION));
-            if (in_array($ext, ['jpg', 'jpeg', 'png', 'webp'], true) && ((int) $_FILES['item_photo']['size']) <= 5 * 1024 * 1024) {
+            if (($_FILES['item_photo']['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_OK && in_array($ext, ['jpg', 'jpeg', 'png', 'webp'], true) && ((int) $_FILES['item_photo']['size']) <= 5 * 1024 * 1024) {
                 $uploaded = handlePhotoUpload($_FILES['item_photo'], 'reports');
                 if ($uploaded) {
                     $photoUrl = $uploaded;
+                } else {
+                    $uploadWarn = ' Foto gagal disimpan, memakai gambar default.';
                 }
+            } else {
+                $uploadWarn = ' Format/ukuran foto tidak valid (gunakan JPG/PNG/WEBP maks. 5 MB).';
             }
         }
         $pdo->prepare("INSERT INTO report_photos (report_id, photo_url, uploaded_by_admin, angle) VALUES (?, ?, ?, 'front')")
             ->execute([$rid, $photoUrl, $admin['admin_id']]);
         logAdminActivity($pdo, (int) $admin['admin_id'], 'CREATE_INVENTORY', "Menambah barang inventaris $code ($itemName).", 'report', $rid);
-        setFlash('success', "Barang inventaris $code ($itemName) berhasil ditambahkan.");
+        setFlash($uploadWarn !== '' ? 'warning' : 'success', "Barang inventaris $code ($itemName) berhasil ditambahkan.$uploadWarn");
     } elseif ($act === 'update') {
         $rid = (int) ($_POST['report_id'] ?? 0);
         $itemName = trim($_POST['item_name'] ?? '');
@@ -47,9 +52,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $pdo->prepare("UPDATE reports SET item_name = ?, category_id = ?, location = ?, storage_location = ?, status = ?, description = ? WHERE report_id = ?")
             ->execute([$itemName, $catId, $loc, $storage, $status, $desc, $rid]);
 
-        if (!empty($_FILES['item_photo']['name']) && ($_FILES['item_photo']['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_OK) {
+        $uploadWarn = '';
+        if (!empty($_FILES['item_photo']['name']) && ($_FILES['item_photo']['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE) {
             $ext = strtolower(pathinfo($_FILES['item_photo']['name'], PATHINFO_EXTENSION));
-            if (in_array($ext, ['jpg', 'jpeg', 'png', 'webp'], true) && ((int) $_FILES['item_photo']['size']) <= 5 * 1024 * 1024) {
+            if (($_FILES['item_photo']['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_OK && in_array($ext, ['jpg', 'jpeg', 'png', 'webp'], true) && ((int) $_FILES['item_photo']['size']) <= 5 * 1024 * 1024) {
                 $uploaded = handlePhotoUpload($_FILES['item_photo'], 'reports');
                 if ($uploaded) {
                     $existStmt = $pdo->prepare("SELECT photo_id FROM report_photos WHERE report_id = ? ORDER BY FIELD(angle, 'front', 'back', 'side', 'detail'), photo_id ASC LIMIT 1");
@@ -62,11 +68,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         $pdo->prepare("INSERT INTO report_photos (report_id, photo_url, uploaded_by_admin, angle) VALUES (?, ?, ?, 'front')")
                             ->execute([$rid, $uploaded, $admin['admin_id']]);
                     }
+                } else {
+                    $uploadWarn = ' Foto baru gagal disimpan di server.';
                 }
+            } else {
+                $uploadWarn = ' Format/ukuran foto baru tidak valid (JPG/PNG/WEBP maks. 5 MB).';
             }
         }
         logAdminActivity($pdo, (int) $admin['admin_id'], 'UPDATE_INVENTORY', "Memperbarui data barang #$rid ($itemName, status=$status).", 'report', $rid);
-        setFlash('success', "Data barang #$rid berhasil diperbarui.");
+        setFlash($uploadWarn !== '' ? 'warning' : 'success', "Data barang #$rid berhasil diperbarui.$uploadWarn");
     } elseif ($act === 'delete') {
         $rid = (int) ($_POST['report_id'] ?? 0);
         if ($rid > 0) {

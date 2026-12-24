@@ -35,6 +35,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'], $_POST['rep
             ->execute([$admin['admin_id'], $rid, $verStatus, $notes !== '' ? $notes : null]);
 
         logAdminActivity($pdo, (int) $admin['admin_id'], 'VERIFY_LOST_REPORT', "Laporan kehilangan {$rep['public_code']} diubah menjadi $newStatus" . ($notes !== '' ? " | Catatan: $notes" : ''), 'report', $rid);
+        $pdo->prepare('UPDATE notifications SET is_read = 1 WHERE admin_id = ? AND report_id = ?')->execute([(int) $admin['admin_id'], $rid]);
 
         $msg = $action === 'approve'
             ? "Laporan kehilangan {$rep['item_name']} ({$rep['public_code']}) telah diverifikasi dan dipublikasikan."

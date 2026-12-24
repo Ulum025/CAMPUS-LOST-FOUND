@@ -1,6 +1,6 @@
 <?php
 require_once __DIR__ . '/config/app.php';
-$user = requireLogin();
+$user = requireStudent('admin/index.php', 'Fitur laporan kehilangan mahasiswa khusus akun Mahasiswa. Anda sedang masuk sebagai Admin.');
 $pdo = getDbConnection();
 
 $categories = $pdo->query('SELECT * FROM categories ORDER BY category_name ASC')->fetchAll();

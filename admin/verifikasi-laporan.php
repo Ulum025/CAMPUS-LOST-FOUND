@@ -38,6 +38,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['entity_type'], $_POST
                 ->execute([$admin['admin_id'], $rid, $verStatus, $notes !== '' ? $notes : null]);
 
             logAdminActivity($pdo, (int) $admin['admin_id'], 'VERIFY_REPORT', "Verifikasi laporan {$rep['public_code']} ({$rep['item_name']}) -> $newStatus" . ($notes !== '' ? " | Catatan: $notes" : ''), 'report', $rid);
+            $pdo->prepare('UPDATE notifications SET is_read = 1 WHERE admin_id = ? AND report_id = ?')->execute([(int) $admin['admin_id'], $rid]);
 
             if (!empty($rep['user_id'])) {
                 $msg = $decision === 'approve'
@@ -79,6 +80,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['entity_type'], $_POST
                     ->execute([$admin['admin_id'], $cl['report_id'], $cid, $notes !== '' ? $notes : 'Bukti kepemilikan cocok.']);
 
                 logAdminActivity($pdo, (int) $admin['admin_id'], 'APPROVE_CLAIM', "Menyetujui klaim #$cid untuk {$cl['public_code']} ({$cl['item_name']}).", 'claim', $cid);
+                $pdo->prepare('UPDATE notifications SET is_read = 1 WHERE admin_id = ? AND report_id = ?')->execute([(int) $admin['admin_id'], (int) $cl['report_id']]);
                 $jadwalLabel = formatTanggal($pickupDt) . ', ' . date('H:i', strtotime($pickupDt)) . ' WIB';
                 $noteSuffix = $notes !== '' ? " Catatan: $notes" : '';
                 addNotification($pdo, (int) $cl['user_id'], (int) $cl['report_id'], "Klaim Anda untuk {$cl['item_name']} ({$cl['public_code']}) DISETUJUI. Jadwal pengambilan: $jadwalLabel di $pickupLoc.$noteSuffix");
@@ -90,6 +92,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['entity_type'], $_POST
                     ->execute([$admin['admin_id'], $cl['report_id'], $cid, $notes]);
 
                 logAdminActivity($pdo, (int) $admin['admin_id'], 'REJECT_CLAIM', "Menolak klaim #$cid untuk {$cl['public_code']} ({$cl['item_name']}) | Alasan: $notes", 'claim', $cid);
+                $pdo->prepare('UPDATE notifications SET is_read = 1 WHERE admin_id = ? AND report_id = ?')->execute([(int) $admin['admin_id'], (int) $cl['report_id']]);
                 addNotification($pdo, (int) $cl['user_id'], (int) $cl['report_id'], "Klaim Anda untuk {$cl['item_name']} ({$cl['public_code']}) ditolak. Alasan: $notes. Silakan ajukan klaim ulang jika memiliki bukti pendukung tambahan.");
                 setFlash('success', "Klaim {$cl['public_code']} ditolak. Alasan telah dikirim ke mahasiswa.");
             }
@@ -98,6 +101,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['entity_type'], $_POST
 
     redirect('admin/verifikasi-laporan.php');
 }
+
+// Ambil seluruh foto barang agar bisa langsung dilihat admin di dalam modal verifikasi
+$photosByReport = [];
+$photoRows = $pdo->query("SELECT report_id, photo_url, angle FROM report_photos ORDER BY FIELD(angle, 'front', 'back', 'side', 'detail'), photo_id ASC")->fetchAll();
+foreach ($photoRows as $pr) {
+    $photosByReport[(int) $pr['report_id']][] = $pr;
+}
+$angleLabels = ['front' => 'Depan', 'back' => 'Belakang', 'side' => 'Samping', 'detail' => 'Detail'];
 
 // Ambil antrean laporan menunggu verifikasi
 $pendingReports = $pdo->query("
@@ -488,11 +499,29 @@ require __DIR__ . '/../includes/topbar_admin.php';
             <div><?= nl2br(e($raw['description'])) ?></div>
           </div>
           <?php if (!empty($raw['private_details'])): ?>
-            <div class="p-3 rounded-3" style="background: var(--warna-cream); border: 1px solid #f0e6c2;">
+            <div class="p-3 rounded-3 mb-2" style="background: var(--warna-cream); border: 1px solid #f0e6c2;">
               <div class="fw-bold" style="color: var(--warna-ink);">Ciri Khusus Privat</div>
               <div><?= nl2br(e($raw['private_details'])) ?></div>
             </div>
           <?php endif; ?>
+          <?php $repPhotos = $photosByReport[$q['id']] ?? []; ?>
+          <div class="p-3 rounded-3 bg-light border">
+            <div class="fw-bold mb-2" style="color: var(--warna-ink);"><i class="bi bi-images me-1 text-primary"></i>Foto Barang</div>
+            <?php if (empty($repPhotos)): ?>
+              <div class="text-muted">Tidak ada foto dilampirkan (laporan kehilangan tanpa upload foto).</div>
+            <?php else: ?>
+              <div class="row g-2">
+                <?php foreach ($repPhotos as $rp): ?>
+                  <div class="col-4">
+                    <a href="<?= e(url($rp['photo_url'])) ?>" target="_blank" rel="noopener" class="d-block rounded-3 overflow-hidden border bg-white p-1 text-center text-decoration-none">
+                      <img src="<?= e(url($rp['photo_url'])) ?>" alt="Foto <?= e($raw['item_name']) ?>" class="img-fluid rounded-2" style="height: 92px; width: 100%; object-fit: cover;">
+                      <div class="text-muted mt-1" style="font-size: 11px;"><?= e($angleLabels[$rp['angle']] ?? ucfirst($rp['angle'])) ?></div>
+                    </a>
+                  </div>
+                <?php endforeach; ?>
+              </div>
+            <?php endif; ?>
+          </div>
         </div>
       </div>
     </div>
@@ -541,9 +570,39 @@ require __DIR__ . '/../includes/topbar_admin.php';
               </div>
             </div>
             <div class="col-md-6">
-              <div class="p-3 rounded-3 h-100" style="background: var(--warna-cream); border: 1px solid #f0e6c2;">
+              <div class="p-3 rounded-3 mb-3" style="background: var(--warna-cream); border: 1px solid #f0e6c2;">
                 <div class="fw-bold mb-1" style="color: var(--warna-ink);">Ciri Khusus Privat (Data Petugas)</div>
                 <p class="mb-0"><?= nl2br(e($raw['private_details'] ?: 'Tidak ada catatan privat tambahan.')) ?></p>
+              </div>
+              <?php
+              $clItemPhotos = $photosByReport[(int) $raw['report_id']] ?? [];
+              $clItemThumb = !empty($clItemPhotos[0]['photo_url']) ? $clItemPhotos[0]['photo_url'] : null;
+              ?>
+              <div class="row g-2">
+                <div class="col-6">
+                  <div class="p-2 rounded-3 bg-light border text-center h-100">
+                    <div class="fw-semibold mb-1" style="font-size: 11px; color: var(--warna-ink);">Foto Barang Temuan</div>
+                    <?php if ($clItemThumb): ?>
+                      <img src="<?= e(url($clItemThumb)) ?>" alt="Foto barang" class="img-fluid rounded-2" style="max-height: 120px; object-fit: contain;">
+                    <?php else: ?>
+                      <div class="text-muted py-4" style="font-size: 11px;">Tidak ada foto</div>
+                    <?php endif; ?>
+                  </div>
+                </div>
+                <div class="col-6">
+                  <div class="p-2 rounded-3 bg-light border text-center h-100">
+                    <div class="fw-semibold mb-1" style="font-size: 11px; color: var(--warna-ink);">Foto Bukti Mahasiswa</div>
+                    <?php if ($hasProofPath): ?>
+                      <?php if ($proofExt === 'pdf'): ?>
+                        <button type="button" class="btn btn-sm btn-outline-primary my-3" data-open-submodal="#vProofModal<?= $q['id'] ?>" data-parent-modal="#queueClaimModal<?= $q['id'] ?>"><i class="bi bi-file-earmark-pdf me-1"></i>Buka PDF</button>
+                      <?php else: ?>
+                        <img src="<?= e($proofUrl) ?>" alt="Bukti mahasiswa" class="img-fluid rounded-2" style="max-height: 120px; object-fit: contain; cursor: pointer;" data-open-submodal="#vProofModal<?= $q['id'] ?>" data-parent-modal="#queueClaimModal<?= $q['id'] ?>" title="Klik untuk perbesar">
+                      <?php endif; ?>
+                    <?php else: ?>
+                      <div class="text-muted py-4" style="font-size: 11px;">Belum ada file bukti</div>
+                    <?php endif; ?>
+                  </div>
+                </div>
               </div>
             </div>
           </div>
@@ -663,6 +722,55 @@ require __DIR__ . '/../includes/topbar_admin.php';
               <div class="text-muted"><?= e($v['pickup_location'] ?: '-') ?></div>
             </div>
           <?php endif; ?>
+          <?php if ($isClaim):
+            $hvProof = json_decode($v['proof_of_ownership'] ?? '{}', true) ?: [];
+            $hvHasPath = !empty($hvProof['path']);
+            $hvExt = $hvHasPath ? strtolower(pathinfo($hvProof['path'], PATHINFO_EXTENSION)) : '';
+            $hvItemThumb = $photosByReport[(int) $v['report_id']][0]['photo_url'] ?? null;
+          ?>
+            <div class="row g-2">
+              <div class="col-6">
+                <div class="p-2 rounded-3 bg-light border text-center h-100">
+                  <div class="fw-semibold mb-1" style="font-size: 11px;">Foto Barang</div>
+                  <?php if ($hvItemThumb): ?>
+                    <img src="<?= e(url($hvItemThumb)) ?>" alt="" class="img-fluid rounded-2" style="max-height: 110px; object-fit: contain;">
+                  <?php else: ?>
+                    <div class="text-muted py-3" style="font-size: 11px;">Tidak ada foto</div>
+                  <?php endif; ?>
+                </div>
+              </div>
+              <div class="col-6">
+                <div class="p-2 rounded-3 bg-light border text-center h-100">
+                  <div class="fw-semibold mb-1" style="font-size: 11px;">Bukti Mahasiswa</div>
+                  <?php if ($hvHasPath): ?>
+                    <?php if ($hvExt === 'pdf'): ?>
+                      <a href="<?= e(url($hvProof['path'])) ?>" target="_blank" rel="noopener" class="btn btn-sm btn-outline-primary my-3"><i class="bi bi-file-earmark-pdf me-1"></i>Buka PDF</a>
+                    <?php else: ?>
+                      <a href="<?= e(url($hvProof['path'])) ?>" target="_blank" rel="noopener"><img src="<?= e(url($hvProof['path'])) ?>" alt="" class="img-fluid rounded-2" style="max-height: 110px; object-fit: contain;"></a>
+                    <?php endif; ?>
+                  <?php else: ?>
+                    <div class="text-muted py-3" style="font-size: 11px;">Tidak ada file bukti</div>
+                  <?php endif; ?>
+                </div>
+              </div>
+            </div>
+          <?php else:
+            $hvRepPhotos = $photosByReport[(int) $v['report_id']] ?? [];
+            if (!empty($hvRepPhotos)):
+          ?>
+            <div class="p-2 px-3 rounded-3 bg-light border">
+              <div class="text-muted mb-1">Foto Barang</div>
+              <div class="row g-2">
+                <?php foreach ($hvRepPhotos as $rp): ?>
+                  <div class="col-4">
+                    <a href="<?= e(url($rp['photo_url'])) ?>" target="_blank" rel="noopener" class="d-block border rounded-2 bg-white p-1 text-center">
+                      <img src="<?= e(url($rp['photo_url'])) ?>" alt="" class="img-fluid rounded-1" style="height: 70px; width: 100%; object-fit: cover;">
+                    </a>
+                  </div>
+                <?php endforeach; ?>
+              </div>
+            </div>
+          <?php endif; endif; ?>
           <?php if ($v['verification_status'] === 'rejected'): ?>
             <div class="p-2 px-3 rounded-3 small" style="background:#FCE0E0; color:#A52828;">
               <i class="bi bi-info-circle me-1"></i>Pengajuan yang ditolak tidak dapat diubah ulang. Mahasiswa harus mengajukan ulang.

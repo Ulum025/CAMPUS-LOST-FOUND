@@ -1,6 +1,6 @@
 <?php
 require_once __DIR__ . '/config/app.php';
-$user = requireLogin();
+$user = requireStudent('admin/pengembalian.php', 'Jadwal pengambilan mahasiswa ada di portal Mahasiswa. Anda sedang masuk sebagai Admin.');
 $pdo = getDbConnection();
 
 $stmt = $pdo->prepare("

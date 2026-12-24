@@ -279,28 +279,79 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
-  // Pembaruan jumlah notifikasi belum dibaca secara real-time (polling tiap 5 detik)
+  // Pembaruan jumlah notifikasi & sinkronisasi data real-time (polling tiap 4 detik)
   const pollUrl = document.body.dataset.notifPoll;
   const notifBadges = document.querySelectorAll('[data-notif-badge]');
   if (pollUrl && notifBadges.length) {
-    const updateNotifBadges = () => {
+    const path = window.location.pathname;
+    const isLiveViewPage =
+      /\/admin\/(index\.php|verifikasi-laporan\.php|verifikasi-klaim\.php|laporan-temuan\.php|laporan-hilang\.php|inventaris\.php|pengembalian\.php|riwayat-pengembalian\.php|notifikasi\.php)?$/.test(path) ||
+      /\/(index\.php|katalog\.php|aktivitas\.php|jadwal-pengambilan\.php|notifikasi\.php)?$/.test(path);
+
+    let lastVersion = null;
+    let pendingReload = false;
+    let refreshBanner = null;
+    let formDirty = false;
+
+    document.addEventListener('input', (e) => {
+      if (e.target.closest('form') && !e.target.closest('form[method="get"]')) {
+        formDirty = true;
+      }
+    });
+
+    const showRefreshPill = () => {
+      if (refreshBanner) return;
+      refreshBanner = document.createElement('button');
+      refreshBanner.type = 'button';
+      refreshBanner.className = 'btn btn-campus-primary btn-sm shadow-lg position-fixed bottom-0 end-0 m-3 rounded-pill px-3 py-2';
+      refreshBanner.style.zIndex = '2000';
+      refreshBanner.innerHTML = '<i class="bi bi-arrow-clockwise me-1"></i>Data baru tersedia &middot; Muat ulang';
+      refreshBanner.addEventListener('click', () => window.location.reload());
+      document.body.appendChild(refreshBanner);
+    };
+
+    document.addEventListener('hidden.bs.modal', () => {
+      if (pendingReload && !document.querySelector('.modal.show') && !formDirty) {
+        window.location.reload();
+      }
+    });
+
+    const pollServer = () => {
       fetch(pollUrl, { credentials: 'same-origin', cache: 'no-store' })
         .then((res) => (res.ok ? res.json() : null))
         .then((data) => {
           if (!data || !data.authenticated) return;
+
           const count = parseInt(data.unread, 10) || 0;
           const label = count > 99 ? '99+' : String(count);
           notifBadges.forEach((badge) => {
             badge.textContent = label;
             badge.classList.toggle('d-none', count <= 0);
           });
+
+          if (!isLiveViewPage || !data.version) return;
+          if (lastVersion === null) {
+            lastVersion = data.version;
+            return;
+          }
+          if (data.version !== lastVersion) {
+            lastVersion = data.version;
+            const modalOpen = !!document.querySelector('.modal.show');
+            if (modalOpen || formDirty) {
+              pendingReload = true;
+              showRefreshPill();
+            } else {
+              window.location.reload();
+            }
+          }
         })
         .catch(() => {});
     };
 
-    setInterval(updateNotifBadges, 5000);
+    pollServer();
+    setInterval(pollServer, 4000);
     document.addEventListener('visibilitychange', () => {
-      if (document.visibilityState === 'visible') updateNotifBadges();
+      if (document.visibilityState === 'visible') pollServer();
     });
   }
 });

@@ -1,6 +1,6 @@
 <?php
 require_once __DIR__ . '/config/app.php';
-$user = requireLogin();
+$user = requireStudent('admin/index.php', 'Halaman Aktivitas Saya khusus akun Mahasiswa. Anda sedang masuk sebagai Admin.');
 $pdo = getDbConnection();
 
 $myReportsStmt = $pdo->prepare("

@@ -58,13 +58,23 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['create_found'])) {
         // Simpan 3 sudut foto (jika diupload, fallback ke aset default jika kosong untuk foto depan)
         $angles = ['front' => 'photo_front', 'back' => 'photo_back', 'side' => 'photo_side'];
         $hasPhoto = false;
+        $uploadWarning = '';
         foreach ($angles as $angle => $field) {
             if (!empty($_FILES[$field]['name'])) {
+                $errCode = $_FILES[$field]['error'] ?? UPLOAD_ERR_NO_FILE;
+                $ext = strtolower(pathinfo($_FILES[$field]['name'], PATHINFO_EXTENSION));
+                $fSize = (int) ($_FILES[$field]['size'] ?? 0);
+                if ($errCode !== UPLOAD_ERR_OK || !in_array($ext, ['jpg', 'jpeg', 'png', 'webp'], true) || $fSize > 5 * 1024 * 1024) {
+                    $uploadWarning = ' Sebagian foto gagal diunggah (gunakan JPG/PNG/WEBP maks. 5 MB).';
+                    continue;
+                }
                 $path = handlePhotoUpload($_FILES[$field], 'reports');
                 if ($path) {
                     $pdo->prepare('INSERT INTO report_photos (report_id, photo_url, uploaded_by_admin, angle) VALUES (?, ?, ?, ?)')
                         ->execute([$newId, $path, $admin['admin_id'], $angle]);
                     $hasPhoto = true;
+                } else {
+                    $uploadWarning = ' Sebagian foto gagal disimpan di server.';
                 }
             }
         }
@@ -73,7 +83,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['create_found'])) {
                 ->execute([$newId, $admin['admin_id']]);
         }
 
-        setFlash('success', "Laporan penemuan $publicCode ($itemName) berhasil dicatat.");
+        setFlash($uploadWarning !== '' ? 'warning' : 'success', "Laporan penemuan $publicCode ($itemName) berhasil dicatat.$uploadWarning");
         logAdminActivity($pdo, (int) $admin['admin_id'], 'CREATE_FOUND_REPORT', "Mencatat barang temuan $publicCode ($itemName).", 'report', $newId);
     } else {
         setFlash('danger', 'Lengkapi semua kolom wajib.');

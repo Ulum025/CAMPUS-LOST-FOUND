@@ -348,6 +348,16 @@ function requireLogin(): array
     return currentUser();
 }
 
+function requireStudent(string $redirectForAdmin = 'admin/index.php', ?string $adminMsg = null): array
+{
+    $u = requireLogin();
+    if (isAdmin() || empty($u['user_id'])) {
+        setFlash('warning', $adminMsg ?? 'Fitur ini khusus akun Mahasiswa. Anda sedang masuk sebagai Admin.');
+        redirect($redirectForAdmin);
+    }
+    return $u;
+}
+
 function requireAdmin(bool $requireSuperAdmin = false): array
 {
     if (!isLoggedIn() || !isAdmin()) {

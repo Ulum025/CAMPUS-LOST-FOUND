@@ -34,6 +34,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['claim_id'], $_POST['d
                 ->execute([$admin['admin_id'], $cl['report_id'], $cid, $notes !== '' ? $notes : 'Bukti kepemilikan cocok.']);
 
             logAdminActivity($pdo, (int) $admin['admin_id'], 'APPROVE_CLAIM', "Menyetujui klaim #$cid untuk {$cl['public_code']} ({$cl['item_name']}).", 'claim', $cid);
+            $pdo->prepare('UPDATE notifications SET is_read = 1 WHERE admin_id = ? AND report_id = ?')->execute([(int) $admin['admin_id'], (int) $cl['report_id']]);
             $jadwalLabel = formatTanggal($pickupDt) . ', ' . date('H:i', strtotime($pickupDt)) . ' WIB';
             $noteSuffix = $notes !== '' ? " Catatan: $notes" : '';
             addNotification($pdo, (int) $cl['user_id'], (int) $cl['report_id'], "Klaim Anda untuk {$cl['item_name']} ({$cl['public_code']}) DISETUJUI. Jadwal pengambilan: $jadwalLabel di $pickupLoc.$noteSuffix");
@@ -45,6 +46,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['claim_id'], $_POST['d
                 ->execute([$admin['admin_id'], $cl['report_id'], $cid, $notes]);
 
             logAdminActivity($pdo, (int) $admin['admin_id'], 'REJECT_CLAIM', "Menolak klaim #$cid untuk {$cl['public_code']} ({$cl['item_name']}) | Alasan: $notes", 'claim', $cid);
+            $pdo->prepare('UPDATE notifications SET is_read = 1 WHERE admin_id = ? AND report_id = ?')->execute([(int) $admin['admin_id'], (int) $cl['report_id']]);
             addNotification($pdo, (int) $cl['user_id'], (int) $cl['report_id'], "Klaim Anda untuk {$cl['item_name']} ({$cl['public_code']}) ditolak. Alasan: $notes. Silakan ajukan klaim ulang jika memiliki bukti pendukung tambahan.");
             setFlash('success', 'Klaim ditolak. Alasan telah dikirim ke mahasiswa.');
         }
@@ -54,6 +56,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['claim_id'], $_POST['d
 
 $claims = $pdo->query("
     SELECT cl.*, r.item_name, r.public_code, r.private_details, u.name AS claimant_name, u.email AS claimant_email,
+           (SELECT rp.photo_url FROM report_photos rp WHERE rp.report_id = r.report_id ORDER BY rp.photo_id ASC LIMIT 1) AS thumb_url,
            (SELECT v.notes FROM verifications v WHERE v.claim_id = cl.claim_id AND v.verification_type = 'claim' ORDER BY v.verified_at DESC LIMIT 1) AS decision_notes,
            (SELECT v.verified_at FROM verifications v WHERE v.claim_id = cl.claim_id AND v.verification_type = 'claim' ORDER BY v.verified_at DESC LIMIT 1) AS verified_at
     FROM claims cl
@@ -235,9 +238,37 @@ require __DIR__ . '/../includes/topbar_admin.php';
                 </div>
               </div>
               <div class="col-md-6">
-                <div class="p-3 rounded-3 h-100 small" style="background: var(--warna-cream); border: 1px solid #f0e6c2;">
+                <div class="p-3 rounded-3 mb-2 small" style="background: var(--warna-cream); border: 1px solid #f0e6c2;">
                   <div class="fw-bold mb-1" style="color: var(--warna-ink);">Ciri Khusus Privat (Data Petugas)</div>
                   <p class="mb-0"><?= nl2br(e($cl['private_details'] ?: 'Tidak ada catatan privat tambahan.')) ?></p>
+                </div>
+                <div class="row g-2 small">
+                  <div class="col-6">
+                    <div class="p-2 rounded-3 bg-light border text-center h-100">
+                      <div class="fw-semibold mb-1" style="font-size: 11px;">Foto Barang</div>
+                      <?php if (!empty($cl['thumb_url'])): ?>
+                        <img src="<?= e(url($cl['thumb_url'])) ?>" alt="Foto barang" class="img-fluid rounded-2" style="max-height: 115px; object-fit: contain;">
+                      <?php else: ?>
+                        <div class="text-muted py-4" style="font-size: 11px;">Tidak ada foto</div>
+                      <?php endif; ?>
+                    </div>
+                  </div>
+                  <div class="col-6">
+                    <div class="p-2 rounded-3 bg-light border text-center h-100">
+                      <div class="fw-semibold mb-1" style="font-size: 11px;">Bukti Mahasiswa</div>
+                      <?php if ($hasProofPath):
+                        $inlineExt = strtolower(pathinfo($proof['path'], PATHINFO_EXTENSION));
+                      ?>
+                        <?php if ($inlineExt === 'pdf'): ?>
+                          <button type="button" class="btn btn-sm btn-outline-primary my-3" data-open-proof="#proofPreviewModal<?= (int) $cl['claim_id'] ?>" data-parent-claim="#claimModal<?= (int) $cl['claim_id'] ?>"><i class="bi bi-file-earmark-pdf me-1"></i>Buka PDF</button>
+                        <?php else: ?>
+                          <img src="<?= e($proofUrl) ?>" alt="Bukti mahasiswa" class="img-fluid rounded-2" style="max-height: 115px; object-fit: contain; cursor: pointer;" data-open-proof="#proofPreviewModal<?= (int) $cl['claim_id'] ?>" data-parent-claim="#claimModal<?= (int) $cl['claim_id'] ?>" title="Klik untuk perbesar">
+                        <?php endif; ?>
+                      <?php else: ?>
+                        <div class="text-muted py-4" style="font-size: 11px;">Tidak ada file bukti</div>
+                      <?php endif; ?>
+                    </div>
+                  </div>
                 </div>
               </div>
             </div>
