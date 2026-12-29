@@ -25,7 +25,7 @@ $sql = "
 $params = [];
 
 if ($q !== '') {
-    $sql .= ' AND (r.item_name LIKE ? OR u.name LIKE ? OR u.nim LIKE ? OR r.public_code LIKE ?)';
+    $sql .= " AND (r.item_name LIKE ? OR u.name LIKE ? OR COALESCE(u.nim, '') LIKE ? OR r.public_code LIKE ?)";
     $params[] = "%$q%";
     $params[] = "%$q%";
     $params[] = "%$q%";
@@ -124,7 +124,7 @@ require __DIR__ . '/../includes/topbar_admin.php';
   <?php if (empty($records)): ?>
     <div class="text-center py-5 text-muted">
       <i class="bi bi-archive fs-1"></i>
-      <p class="mt-2 mb-0 small">Belum ada riwayat serah terima yang tersimpan.</p>
+      <p class="mt-2 mb-0 small"><?= ($q !== '' || $dateFilter !== '' || $statusFilter !== '') ? 'Tidak ada riwayat serah terima yang sesuai dengan filter pencarian.' : 'Belum ada riwayat serah terima yang tersimpan.' ?></p>
     </div>
   <?php else: ?>
     <div class="table-responsive">

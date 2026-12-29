@@ -1,13 +1,23 @@
 <?php
 require_once __DIR__ . '/config/app.php';
 
-if (isLoggedIn()) {
-    redirect(isAdmin() ? 'admin/index.php' : 'index.php');
+$requestedRole = $_GET['role'] ?? ($_POST['role'] ?? null);
+if ($requestedRole === 'admin' && isAdmin()) {
+    redirect('admin/index.php');
+}
+if ($requestedRole === 'student' && isStudent()) {
+    redirect('index.php');
 }
 
 $pdo = getDbConnection();
 $error = '';
-$selectedRole = $_POST['role'] ?? 'student';
+if ($requestedRole === 'admin' || $requestedRole === 'student') {
+    $selectedRole = $requestedRole;
+} elseif (isStudent() && !isAdmin()) {
+    $selectedRole = 'admin';
+} else {
+    $selectedRole = 'student';
+}
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     verifyCsrfOrFail();
@@ -72,9 +82,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         ->execute([$adm['admin_id']]);
 
                     session_regenerate_id(true);
-                    $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
-                    $_SESSION['last_activity'] = time();
-                    $_SESSION['user'] = [
+                    $_SESSION['csrf_token_admin'] = bin2hex(random_bytes(32));
+                    $_SESSION['last_activity_admin'] = time();
+                    $_SESSION['auth_admin'] = [
                         'admin_id'             => (int) $adm['admin_id'],
                         'name'                 => $adm['name'],
                         'email'                => $adm['email'],
@@ -87,11 +97,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     logAdminActivity($pdo, (int) $adm['admin_id'], 'LOGIN_SUCCESS', "Admin {$adm['name']} berhasil masuk ke sistem.", 'admin', (int) $adm['admin_id']);
 
                     if ((int) $adm['must_change_password'] === 1) {
-                        setFlash('warning', 'Login pertama terdeteksi. Anda wajib mengganti password awal terlebih dahulu.');
+                        setFlash('warning', 'Login pertama terdeteksi. Anda wajib mengganti password awal terlebih dahulu.', 'admin');
                         redirect('admin/ganti-password.php');
                     }
 
-                    setFlash('success', 'Selamat datang kembali, ' . $adm['name'] . '!');
+                    setFlash('success', 'Selamat datang kembali, ' . $adm['name'] . '!', 'admin');
                     redirect('admin/index.php');
                 }
             }
@@ -107,9 +117,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $pdo->prepare('DELETE FROM login_attempts WHERE ip_address = ? AND email = ?')->execute([$ip, $email]);
 
                     session_regenerate_id(true);
-                    $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
-                    $_SESSION['last_activity'] = time();
-                    $_SESSION['user'] = [
+                    $_SESSION['csrf_token_student'] = bin2hex(random_bytes(32));
+                    $_SESSION['last_activity_student'] = time();
+                    $_SESSION['auth_student'] = [
                         'user_id' => (int) $usr['user_id'],
                         'name'    => $usr['name'],
                         'nim'     => $usr['nim'],
@@ -117,7 +127,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         'role'    => 'student',
                     ];
 
-                    setFlash('success', 'Selamat datang kembali, ' . $usr['name'] . '!');
+                    setFlash('success', 'Selamat datang kembali, ' . $usr['name'] . '!', 'student');
                     redirect('index.php');
                 }
             }
@@ -156,6 +166,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 
+$adminFlash = getFlash('admin');
 $pageTitle = 'Masuk ke Akun';
 require __DIR__ . '/includes/header_student.php';
 ?>
@@ -179,6 +190,28 @@ require __DIR__ . '/includes/header_student.php';
             <h2 class="font-serif-display h3 mb-1" style="color: var(--warna-ink);">Masuk ke akun</h2>
             <p class="small text-muted mb-0">Masuk ke akun Campus Lost &amp; Found Anda.</p>
           </div>
+
+          <?php if ($adminFlash): ?>
+            <?php renderFlashAlert($adminFlash, 'py-2 small mb-3'); ?>
+          <?php endif; ?>
+
+          <?php if (isStudent() || isAdmin()): ?>
+            <div class="alert alert-light border small rounded-3 py-2 px-3 mb-3">
+              <div class="fw-semibold mb-1" style="color: var(--warna-ink);"><i class="bi bi-people me-1"></i>Sesi aktif di browser ini</div>
+              <?php if (isStudent()): ?>
+                <div class="d-flex justify-content-between align-items-center gap-2 mb-1">
+                  <span class="text-muted text-truncate">Mahasiswa: <strong><?= e(currentStudent()['name'] ?? '-') ?></strong></span>
+                  <a href="<?= e(url('index.php')) ?>" class="text-decoration-none fw-semibold text-nowrap">Buka Portal</a>
+                </div>
+              <?php endif; ?>
+              <?php if (isAdmin()): ?>
+                <div class="d-flex justify-content-between align-items-center gap-2">
+                  <span class="text-muted text-truncate">Admin: <strong><?= e(currentAdmin()['name'] ?? '-') ?></strong></span>
+                  <a href="<?= e(url('admin/index.php')) ?>" class="text-decoration-none fw-semibold text-nowrap">Buka Dasbor</a>
+                </div>
+              <?php endif; ?>
+            </div>
+          <?php endif; ?>
 
           <?php if ($error !== ''): ?>
             <div class="alert alert-danger py-2 small rounded-3"><?= e($error) ?></div>

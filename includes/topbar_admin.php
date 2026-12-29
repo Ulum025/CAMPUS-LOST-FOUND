@@ -1,8 +1,8 @@
 <?php
 $pdo = getDbConnection();
-$adminUser = currentUser();
+$adminUser = currentAdmin();
 $adminUnread = getUnreadNotificationCount($pdo, $adminUser['admin_id'] ?? null, 'admin');
-$flash = getFlash();
+$flash = getFlash('admin');
 ?>
 <!doctype html>
 <html lang="id">
@@ -14,7 +14,7 @@ $flash = getFlash();
   <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
   <link href="<?= e(url('assets/css/app.css')) ?>?v=20261224a" rel="stylesheet">
 </head>
-<body data-notif-poll="<?= e(url('api/notifikasi.php')) ?>">
+<body data-notif-poll="<?= e(url('api/notifikasi.php?scope=admin')) ?>">
 <div class="admin-shell">
   <div id="adminSidebarBackdrop" class="admin-sidebar-backdrop"></div>
   <?php require __DIR__ . '/sidebar_admin.php'; ?>

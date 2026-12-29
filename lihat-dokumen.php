@@ -1,6 +1,21 @@
 <?php
 require_once __DIR__ . '/config/app.php';
-$user = requireLogin();
+$scope = $_GET['scope'] ?? '';
+if ($scope === 'admin') {
+    if (!isAdmin()) {
+        setFlash('danger', 'Silakan masuk sebagai Administrator untuk mengakses dokumentasi ini.', 'admin');
+        redirect('login.php?role=admin');
+    }
+    $user = currentAdmin();
+} elseif ($scope === 'student') {
+    if (!isStudent()) {
+        setFlash('warning', 'Silakan masuk sebagai Mahasiswa untuk mengakses dokumentasi ini.', 'student');
+        redirect('login.php?role=student');
+    }
+    $user = currentStudent();
+} else {
+    $user = requireLogin();
+}
 $pdo = getDbConnection();
 
 $handoverId = (int) ($_GET['id'] ?? 0);
@@ -21,7 +36,13 @@ if (!$record) {
 }
 
 // Batasi akses hanya untuk admin atau mahasiswa penerima barang itu sendiri
-$allowed = isAdmin() || ((int) ($user['user_id'] ?? 0) === (int) $record['recipient_id']);
+if ($scope === 'admin') {
+    $allowed = isAdmin();
+} elseif ($scope === 'student') {
+    $allowed = isStudent() && ((int) (currentStudent()['user_id'] ?? 0) === (int) $record['recipient_id']);
+} else {
+    $allowed = isAdmin() || (isStudent() && ((int) (currentStudent()['user_id'] ?? 0) === (int) $record['recipient_id']));
+}
 if (!$allowed) {
     http_response_code(403);
     exit('403 Forbidden: Anda tidak berhak mengakses dokumentasi ini.');

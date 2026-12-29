@@ -83,7 +83,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['create_found'])) {
                 ->execute([$newId, $admin['admin_id']]);
         }
 
-        setFlash($uploadWarning !== '' ? 'warning' : 'success', "Laporan penemuan $publicCode ($itemName) berhasil dicatat.$uploadWarning");
+        setFlash($uploadWarning !== '' ? 'warning' : 'success', "Laporan penemuan $publicCode ($itemName) berhasil dicatat dan masuk ke Inventaris Barang (gudang).$uploadWarning");
         logAdminActivity($pdo, (int) $admin['admin_id'], 'CREATE_FOUND_REPORT', "Mencatat barang temuan $publicCode ($itemName).", 'report', $newId);
     } else {
         setFlash('danger', 'Lengkapi semua kolom wajib.');
@@ -92,14 +92,35 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['create_found'])) {
 }
 
 $categories = $pdo->query('SELECT * FROM categories ORDER BY category_name ASC')->fetchAll();
-$reports = $pdo->query("
-    SELECT r.*, c.category_name,
+$q = trim($_GET['q'] ?? '');
+$statusFilter = trim($_GET['status'] ?? '');
+$allowedStatuses = ['pending', 'verified', 'published', 'claim', 'returned', 'closed', 'rejected'];
+
+$sql = "
+    SELECT r.*, c.category_name, a.name AS admin_name,
            (SELECT rp.photo_url FROM report_photos rp WHERE rp.report_id = r.report_id ORDER BY rp.photo_id ASC LIMIT 1) AS thumb_url
     FROM reports r
     JOIN categories c ON c.category_id = r.category_id
+    LEFT JOIN admins a ON a.admin_id = r.admin_id
     WHERE r.report_type = 'found'
-    ORDER BY r.created_at DESC
-")->fetchAll();
+";
+$params = [];
+if ($q !== '') {
+    $sql .= " AND (r.public_code LIKE ? OR r.item_name LIKE ? OR COALESCE(r.finder_name, '') LIKE ? OR COALESCE(a.name, '') LIKE ?)";
+    $likeQ = "%$q%";
+    $params[] = $likeQ;
+    $params[] = $likeQ;
+    $params[] = $likeQ;
+    $params[] = $likeQ;
+}
+if ($statusFilter !== '' && in_array($statusFilter, $allowedStatuses, true)) {
+    $sql .= ' AND r.status = ?';
+    $params[] = $statusFilter;
+}
+$sql .= ' ORDER BY r.created_at DESC';
+$stmt = $pdo->prepare($sql);
+$stmt->execute($params);
+$reports = $stmt->fetchAll();
 
 // Ambil seluruh foto sudut untuk modal pratinjau
 $photosByReport = [];
@@ -122,6 +143,26 @@ require __DIR__ . '/../includes/topbar_admin.php';
   </button>
 </div>
 
+<form method="get" class="campus-card p-3 mb-4 animate-fade-up">
+  <div class="row g-2 align-items-center">
+    <div class="col-md-5">
+      <input type="text" name="q" class="form-control" placeholder="Cari kode, nama barang, atau penemu/pelapor..." value="<?= e($q) ?>">
+    </div>
+    <div class="col-md-4">
+      <select name="status" class="form-select">
+        <option value="">Semua status</option>
+        <?php foreach ($allowedStatuses as $st): ?>
+          <option value="<?= e($st) ?>" <?= $statusFilter === $st ? 'selected' : '' ?>><?= e(statusMeta($st)['label']) ?></option>
+        <?php endforeach; ?>
+      </select>
+    </div>
+    <div class="col-md-3 d-flex gap-2">
+      <button type="submit" class="btn btn-campus-primary flex-grow-1">Filter</button>
+      <a href="<?= e(url('admin/laporan-temuan.php')) ?>" class="btn btn-campus-secondary">Reset</a>
+    </div>
+  </div>
+</form>
+
 <div class="campus-card p-4 animate-fade-up">
   <div class="table-responsive">
     <table class="table align-middle mb-0">
@@ -137,35 +178,41 @@ require __DIR__ . '/../includes/topbar_admin.php';
         </tr>
       </thead>
       <tbody>
-        <?php foreach ($reports as $r): ?>
+        <?php if (empty($reports)): ?>
           <tr>
-            <td class="fw-semibold"><?= e($r['public_code']) ?></td>
-            <td>
-              <div class="fw-semibold" style="color: var(--warna-ink);"><?= e($r['item_name']) ?></div>
-              <div class="small text-muted"><?= e($r['category_name']) ?></div>
-            </td>
-            <td><?= e($r['finder_name'] ?: '-') ?></td>
-            <td>
-              <?= renderLocationChips($r['location']) ?>
-              <div class="small text-muted mt-1"><?= e($r['storage_location'] ?: 'Pos Induk') ?></div>
-            </td>
-            <td><?= e(formatTanggal($r['report_date'])) ?></td>
-            <td><?= renderStatusBadge($r['status']) ?></td>
-            <td>
-              <div class="d-flex gap-1">
-                <button type="button" class="btn btn-campus-mist btn-sm" data-bs-toggle="modal" data-bs-target="#previewFoundPhoto<?= (int) $r['report_id'] ?>">
-                  <i class="bi bi-images me-1"></i> Pratinjau
-                </button>
-                <form method="post" onsubmit="return confirm('Hapus laporan penemuan ini secara permanen?');">
-                  <?= csrfField() ?>
-                  <input type="hidden" name="delete_found" value="1">
-                  <input type="hidden" name="report_id" value="<?= (int) $r['report_id'] ?>">
-                  <button type="submit" class="btn btn-campus-danger btn-sm" title="Hapus"><i class="bi bi-trash"></i></button>
-                </form>
-              </div>
-            </td>
+            <td colspan="7" class="text-center text-muted py-4 small">Tidak ada laporan penemuan yang sesuai dengan filter.</td>
           </tr>
-        <?php endforeach; ?>
+        <?php else: ?>
+          <?php foreach ($reports as $r): ?>
+            <tr>
+              <td class="fw-semibold"><?= e($r['public_code']) ?></td>
+              <td>
+                <div class="fw-semibold" style="color: var(--warna-ink);"><?= e($r['item_name']) ?></div>
+                <div class="small text-muted"><?= e($r['category_name']) ?></div>
+              </td>
+              <td><?= e($r['finder_name'] ?: '-') ?></td>
+              <td>
+                <?= renderLocationChips($r['location']) ?>
+                <div class="small text-muted mt-1"><?= e($r['storage_location'] ?: 'Pos Induk') ?></div>
+              </td>
+              <td><?= e(formatTanggal($r['report_date'])) ?></td>
+              <td><?= renderStatusBadge($r['status']) ?></td>
+              <td>
+                <div class="d-flex gap-1">
+                  <button type="button" class="btn btn-campus-mist btn-sm" data-bs-toggle="modal" data-bs-target="#previewFoundPhoto<?= (int) $r['report_id'] ?>">
+                    <i class="bi bi-images me-1"></i> Pratinjau
+                  </button>
+                  <form method="post" onsubmit="return confirm('Hapus laporan penemuan ini secara permanen?');">
+                    <?= csrfField() ?>
+                    <input type="hidden" name="delete_found" value="1">
+                    <input type="hidden" name="report_id" value="<?= (int) $r['report_id'] ?>">
+                    <button type="submit" class="btn btn-campus-danger btn-sm" title="Hapus"><i class="bi bi-trash"></i></button>
+                  </form>
+                </div>
+              </td>
+            </tr>
+          <?php endforeach; ?>
+        <?php endif; ?>
       </tbody>
     </table>
   </div>

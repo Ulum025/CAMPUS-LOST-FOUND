@@ -89,7 +89,7 @@ $currentAdminPage = basename($_SERVER['PHP_SELF']);
       <i class="bi bi-globe"></i>
       <span class="sidebar-label">Portal Mahasiswa</span>
     </a>
-    <a href="<?= e(url('logout.php')) ?>" class="admin-sidebar-link text-white-75">
+    <a href="<?= e(url('logout.php?role=admin')) ?>" class="admin-sidebar-link text-white-75">
       <i class="bi bi-box-arrow-left"></i>
       <span class="sidebar-label">Keluar</span>
     </a>

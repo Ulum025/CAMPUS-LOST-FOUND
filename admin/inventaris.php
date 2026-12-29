@@ -48,8 +48,31 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $storage = trim($_POST['storage_location'] ?? '');
         $status = $_POST['status'] ?? 'published';
         $desc = trim($_POST['description'] ?? '');
+        $editableStatuses = ['pending', 'verified', 'published', 'claim', 'closed', 'rejected'];
 
-        $pdo->prepare("UPDATE reports SET item_name = ?, category_id = ?, location = ?, storage_location = ?, status = ?, description = ? WHERE report_id = ?")
+        $checkStmt = $pdo->prepare("
+            SELECT r.report_id, r.status,
+                   (SELECT COUNT(*) FROM handover_records hr WHERE hr.item_id = r.report_id AND hr.status IN ('returned', 'closed')) AS handover_cnt
+            FROM reports r
+            WHERE r.report_id = ? AND r.report_type = 'found'
+            LIMIT 1
+        ");
+        $checkStmt->execute([$rid]);
+        $existing = $checkStmt->fetch();
+
+        if (!$existing || (int) $existing['handover_cnt'] > 0 || in_array($existing['status'], ['returned', 'closed', 'rejected'], true)) {
+            setFlash('warning', 'Barang ini sudah keluar dari inventaris aktif dan tidak dapat diubah dari halaman ini.');
+            redirect('admin/inventaris.php');
+        }
+        if ($status === 'returned') {
+            setFlash('warning', 'Status Dikembalikan hanya dapat dicatat melalui menu Pengembalian & Serah Terima agar disertai dokumentasi.');
+            redirect('admin/inventaris.php');
+        }
+        if (!in_array($status, $editableStatuses, true)) {
+            $status = $existing['status'];
+        }
+
+        $pdo->prepare("UPDATE reports SET item_name = ?, category_id = ?, location = ?, storage_location = ?, status = ?, description = ? WHERE report_id = ? AND report_type = 'found'")
             ->execute([$itemName, $catId, $loc, $storage, $status, $desc, $rid]);
 
         $uploadWarn = '';
@@ -80,36 +103,121 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     } elseif ($act === 'delete') {
         $rid = (int) ($_POST['report_id'] ?? 0);
         if ($rid > 0) {
-            $pdo->prepare('DELETE FROM reports WHERE report_id = ?')->execute([$rid]);
-            logAdminActivity($pdo, (int) $admin['admin_id'], 'DELETE_INVENTORY', "Menghapus barang inventaris #$rid.", 'report', $rid);
-            setFlash('success', "Barang inventaris #$rid berhasil dihapus.");
+            $delStmt = $pdo->prepare("
+                DELETE FROM reports
+                WHERE report_id = ?
+                  AND report_type = 'found'
+                  AND status IN ('pending', 'verified', 'published', 'claim')
+                  AND NOT EXISTS (
+                      SELECT 1 FROM handover_records hr
+                      WHERE hr.item_id = reports.report_id AND hr.status IN ('returned', 'closed')
+                  )
+            ");
+            $delStmt->execute([$rid]);
+            if ($delStmt->rowCount() > 0) {
+                logAdminActivity($pdo, (int) $admin['admin_id'], 'DELETE_INVENTORY', "Menghapus barang inventaris #$rid.", 'report', $rid);
+                setFlash('success', "Barang inventaris #$rid berhasil dihapus.");
+            } else {
+                setFlash('warning', 'Barang sudah keluar dari inventaris aktif (dikembalikan/arsip) dan tidak dapat dihapus dari sini.');
+            }
         }
     }
     redirect('admin/inventaris.php');
 }
 
 $categories = $pdo->query('SELECT * FROM categories ORDER BY category_name ASC')->fetchAll();
-$items = $pdo->query("
+$q = trim($_GET['q'] ?? '');
+$statusFilter = trim($_GET['status'] ?? '');
+$allowedStatuses = ['pending', 'verified', 'published', 'claim'];
+$editableStatuses = ['pending', 'verified', 'published', 'claim', 'closed', 'rejected'];
+
+// Ringkasan stok aktif di gudang / pos satpam (inventori masuk)
+$invBaseWhere = "
+    r.report_type = 'found'
+    AND r.status IN ('pending', 'verified', 'published', 'claim')
+    AND NOT EXISTS (
+        SELECT 1 FROM handover_records hr
+        WHERE hr.item_id = r.report_id AND hr.status IN ('returned', 'closed')
+    )
+";
+$invSummary = $pdo->query("
+    SELECT
+        COUNT(*) AS total_stock,
+        SUM(CASE WHEN r.status IN ('pending', 'verified') THEN 1 ELSE 0 END) AS awaiting_cnt,
+        SUM(CASE WHEN r.status = 'published' THEN 1 ELSE 0 END) AS published_cnt,
+        SUM(CASE WHEN r.status = 'claim' THEN 1 ELSE 0 END) AS claim_cnt
+    FROM reports r
+    WHERE $invBaseWhere
+")->fetch() ?: ['total_stock' => 0, 'awaiting_cnt' => 0, 'published_cnt' => 0, 'claim_cnt' => 0];
+$invOutCount = (int) $pdo->query("SELECT COUNT(*) FROM handover_records WHERE status IN ('returned', 'closed')")->fetchColumn();
+
+$sql = "
     SELECT r.*, c.category_name,
            (SELECT rp.photo_url FROM report_photos rp WHERE rp.report_id = r.report_id ORDER BY rp.photo_id ASC LIMIT 1) AS thumb_url
     FROM reports r
     JOIN categories c ON c.category_id = r.category_id
-    ORDER BY r.report_id DESC
-")->fetchAll();
+    WHERE $invBaseWhere
+";
+$params = [];
+if ($q !== '') {
+    $sql .= " AND (r.public_code LIKE ? OR r.item_name LIKE ? OR c.category_name LIKE ? OR COALESCE(r.storage_location, '') LIKE ? OR (CASE WHEN r.report_type = 'found' THEN 'Ditemukan' ELSE 'Hilang' END) LIKE ? OR (r.report_type = 'found' AND 'temuan' LIKE ?) OR r.report_type LIKE ?)";
+    $likeQ = "%$q%";
+    $params = array_fill(0, 7, $likeQ);
+}
+if ($statusFilter !== '' && in_array($statusFilter, $allowedStatuses, true)) {
+    $sql .= ' AND r.status = ?';
+    $params[] = $statusFilter;
+}
+$sql .= ' ORDER BY r.report_id DESC';
+$stmt = $pdo->prepare($sql);
+$stmt->execute($params);
+$items = $stmt->fetchAll();
 
 $pageTitle = 'Inventaris Barang';
 require __DIR__ . '/../includes/topbar_admin.php';
 ?>
 
-<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4 animate-fade-up">
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3 animate-fade-up">
   <div>
-    <h1 class="font-serif-display h3 mb-0" style="color: var(--warna-ink);">Inventaris Barang</h1>
-    <div class="small text-muted">Tambah, ubah, dan kelola seluruh data barang di sistem Lost &amp; Found.</div>
+    <h1 class="font-serif-display h3 mb-0" style="color: var(--warna-ink);">Inventaris Barang (Gudang Satpam)</h1>
+    <div class="small text-muted">Menampilkan fisik barang temuan yang masih tersimpan di pos/gudang. Barang masuk dari <strong>Laporan Penemuan</strong> dan otomatis keluar ke <strong>Riwayat Pengembalian</strong> setelah serah terima terdokumentasi.</div>
   </div>
-  <button type="button" class="btn btn-campus-primary" data-bs-toggle="modal" data-bs-target="#addInvModal">
-    <i class="bi bi-plus-lg me-1"></i> Tambah barang
-  </button>
+  <div class="d-flex flex-wrap gap-2">
+    <a href="<?= e(url('admin/riwayat-pengembalian.php')) ?>" class="btn btn-campus-secondary btn-sm d-inline-flex align-items-center gap-1">
+      <i class="bi bi-box-arrow-right"></i> Barang Keluar (<?= $invOutCount ?>)
+    </a>
+    <button type="button" class="btn btn-campus-primary" data-bs-toggle="modal" data-bs-target="#addInvModal">
+      <i class="bi bi-plus-lg me-1"></i> Tambah barang
+    </button>
+  </div>
 </div>
+
+<div class="d-flex flex-wrap gap-2 mb-3 animate-fade-up small">
+  <span class="badge rounded-pill px-3 py-2" style="background:#e8f1ff; color:#2455A0;">Stok di Gudang: <?= (int) $invSummary['total_stock'] ?></span>
+  <span class="badge rounded-pill px-3 py-2" style="background:#FFF1C2; color:#805B00;">Menunggu / Terverifikasi: <?= (int) $invSummary['awaiting_cnt'] ?></span>
+  <span class="badge rounded-pill px-3 py-2" style="background:#D9F2E3; color:#176B40;">Dipublikasikan: <?= (int) $invSummary['published_cnt'] ?></span>
+  <span class="badge rounded-pill px-3 py-2" style="background:#E9E2FF; color:#5136A5;">Dalam Proses Klaim: <?= (int) $invSummary['claim_cnt'] ?></span>
+</div>
+
+<form method="get" class="campus-card p-3 mb-4 animate-fade-up">
+  <div class="row g-2 align-items-center">
+    <div class="col-md-5">
+      <input type="text" name="q" class="form-control" placeholder="Cari kode, nama barang, kategori, atau lokasi rak..." value="<?= e($q) ?>">
+    </div>
+    <div class="col-md-4">
+      <select name="status" class="form-select">
+        <option value="">Semua status di gudang</option>
+        <?php foreach ($allowedStatuses as $st): ?>
+          <option value="<?= e($st) ?>" <?= $statusFilter === $st ? 'selected' : '' ?>><?= e(statusMeta($st)['label']) ?></option>
+        <?php endforeach; ?>
+      </select>
+    </div>
+    <div class="col-md-3 d-flex gap-2">
+      <button type="submit" class="btn btn-campus-primary flex-grow-1">Filter</button>
+      <a href="<?= e(url('admin/inventaris.php')) ?>" class="btn btn-campus-secondary">Reset</a>
+    </div>
+  </div>
+</form>
 
 <div class="campus-card p-4 animate-fade-up">
   <div class="table-responsive">
@@ -125,32 +233,38 @@ require __DIR__ . '/../includes/topbar_admin.php';
         </tr>
       </thead>
       <tbody>
-        <?php foreach ($items as $it): ?>
+        <?php if (empty($items)): ?>
           <tr>
-            <td class="fw-semibold"><?= e($it['public_code']) ?></td>
-            <td>
-              <div class="d-flex align-items-center gap-2">
-                <img src="<?= e(url($it['thumb_url'] ?: 'assets/images/imgFotoDompetHitam.png')) ?>" alt="" class="rounded-2 border" style="width: 40px; height: 40px; object-fit: cover;">
-                <div>
-                  <div class="fw-semibold" style="color: var(--warna-ink);"><?= e($it['item_name']) ?></div>
-                  <div class="small text-muted"><?= e($it['category_name']) ?></div>
-                </div>
-              </div>
-            </td>
-            <td><?= $it['report_type'] === 'lost' ? 'Hilang' : 'Ditemukan' ?></td>
-            <td class="small">
-              <?= renderLocationChips($it['location']) ?>
-              <div class="text-muted mt-1"><?= e($it['storage_location'] ?: '-') ?></div>
-            </td>
-            <td><?= renderStatusBadge($it['status']) ?></td>
-            <td>
-              <div class="d-flex gap-1">
-                <button type="button" class="btn btn-campus-mist btn-sm" data-bs-toggle="modal" data-bs-target="#editInvModal<?= (int) $it['report_id'] ?>">Edit</button>
-                <button type="button" class="btn btn-campus-danger btn-sm" data-bs-toggle="modal" data-bs-target="#delInvModal<?= (int) $it['report_id'] ?>">Hapus</button>
-              </div>
-            </td>
+            <td colspan="6" class="text-center text-muted py-4 small">Tidak ada barang inventaris yang sesuai dengan filter.</td>
           </tr>
-        <?php endforeach; ?>
+        <?php else: ?>
+          <?php foreach ($items as $it): ?>
+            <tr>
+              <td class="fw-semibold"><?= e($it['public_code']) ?></td>
+              <td>
+                <div class="d-flex align-items-center gap-2">
+                  <img src="<?= e(url($it['thumb_url'] ?: 'assets/images/imgFotoDompetHitam.png')) ?>" alt="" class="rounded-2 border" style="width: 40px; height: 40px; object-fit: cover;">
+                  <div>
+                    <div class="fw-semibold" style="color: var(--warna-ink);"><?= e($it['item_name']) ?></div>
+                    <div class="small text-muted"><?= e($it['category_name']) ?></div>
+                  </div>
+                </div>
+              </td>
+              <td><?= $it['report_type'] === 'lost' ? 'Hilang' : 'Ditemukan' ?></td>
+              <td class="small">
+                <?= renderLocationChips($it['location']) ?>
+                <div class="text-muted mt-1"><?= e($it['storage_location'] ?: '-') ?></div>
+              </td>
+              <td><?= renderStatusBadge($it['status']) ?></td>
+              <td>
+                <div class="d-flex gap-1">
+                  <button type="button" class="btn btn-campus-mist btn-sm" data-bs-toggle="modal" data-bs-target="#editInvModal<?= (int) $it['report_id'] ?>">Edit</button>
+                  <button type="button" class="btn btn-campus-danger btn-sm" data-bs-toggle="modal" data-bs-target="#delInvModal<?= (int) $it['report_id'] ?>">Hapus</button>
+                </div>
+              </td>
+            </tr>
+          <?php endforeach; ?>
+        <?php endif; ?>
       </tbody>
     </table>
   </div>
@@ -187,10 +301,13 @@ require __DIR__ . '/../includes/topbar_admin.php';
               <div class="col-6">
                 <label class="form-label small fw-semibold">Status</label>
                 <select name="status" class="form-select">
-                  <?php foreach (['pending', 'verified', 'published', 'claim', 'returned', 'closed', 'rejected'] as $st): ?>
+                  <?php foreach ($editableStatuses as $st): ?>
                     <option value="<?= e($st) ?>" <?= $it['status'] === $st ? 'selected' : '' ?>><?= e(statusMeta($st)['label']) ?></option>
                   <?php endforeach; ?>
                 </select>
+              </div>
+              <div class="col-12">
+                <div class="text-muted" style="font-size: 11px;">Untuk status <strong>Dikembalikan</strong>, proses lewat menu <em>Pengembalian &amp; Serah Terima</em> agar terdokumentasi dan otomatis keluar dari inventaris.</div>
               </div>
             </div>
             <div class="row g-2 mb-2">

@@ -62,6 +62,23 @@ function getClientUserAgent(): string
     return substr((string) ($_SERVER['HTTP_USER_AGENT'] ?? 'unknown'), 0, 255);
 }
 
+function isAdminAreaRequest(): bool
+{
+    $script = str_replace('\\', '/', $_SERVER['PHP_SELF'] ?? '');
+    return preg_match('#/admin(?:/|$)#', $script) === 1;
+}
+
+function isApiRequest(): bool
+{
+    $script = str_replace('\\', '/', $_SERVER['PHP_SELF'] ?? '');
+    return preg_match('#/api(?:/|$)#', $script) === 1;
+}
+
+function sessionScope(): string
+{
+    return isAdminAreaRequest() ? 'admin' : 'student';
+}
+
 function destroyCurrentSession(): void
 {
     $_SESSION = [];
@@ -80,55 +97,144 @@ function destroyCurrentSession(): void
     session_destroy();
 }
 
-// Cek session timeout otomatis setelah 15 menit tidak aktif
-if (isset($_SESSION['user'])) {
-    $lastActivity = (int) ($_SESSION['last_activity'] ?? time());
-    if ((time() - $lastActivity) > SESSION_IDLE_TIMEOUT) {
-        destroyCurrentSession();
-        session_start();
-        setFlash('warning', 'Sesi Anda telah berakhir karena tidak aktif selama 15 menit. Silakan masuk kembali.');
-        redirect('login.php?timeout=1');
+function clearRoleSession(string $role): void
+{
+    if ($role === 'admin') {
+        unset(
+            $_SESSION['auth_admin'],
+            $_SESSION['last_activity_admin'],
+            $_SESSION['csrf_token_admin'],
+            $_SESSION['flash_admin']
+        );
+    } else {
+        unset(
+            $_SESSION['auth_student'],
+            $_SESSION['last_activity_student'],
+            $_SESSION['csrf_token_student'],
+            $_SESSION['flash_student']
+        );
     }
-    $_SESSION['last_activity'] = time();
+
+    if (empty($_SESSION['auth_admin']) && empty($_SESSION['auth_student'])) {
+        destroyCurrentSession();
+    }
+}
+
+// Migrasi otomatis sesi lama ($_SESSION['user']) agar user tidak langsung ter-logout
+if (isset($_SESSION['user']) && is_array($_SESSION['user'])) {
+    if (($_SESSION['user']['role'] ?? '') === 'admin' && isset($_SESSION['user']['admin_id'])) {
+        $_SESSION['auth_admin'] = $_SESSION['auth_admin'] ?? $_SESSION['user'];
+        $_SESSION['last_activity_admin'] = $_SESSION['last_activity_admin'] ?? ($_SESSION['last_activity'] ?? time());
+    } elseif (isset($_SESSION['user']['user_id'])) {
+        $_SESSION['auth_student'] = $_SESSION['auth_student'] ?? $_SESSION['user'];
+        $_SESSION['last_activity_student'] = $_SESSION['last_activity_student'] ?? ($_SESSION['last_activity'] ?? time());
+    }
+    unset($_SESSION['user'], $_SESSION['last_activity']);
+}
+
+if (isset($_SESSION['csrf_token'])) {
+    $_SESSION['csrf_token_student'] = $_SESSION['csrf_token_student'] ?? $_SESSION['csrf_token'];
+    unset($_SESSION['csrf_token']);
+}
+
+if (isset($_SESSION['flash'])) {
+    $_SESSION['flash_student'] = $_SESSION['flash_student'] ?? $_SESSION['flash'];
+    unset($_SESSION['flash']);
+}
+
+// Cek session timeout otomatis secara terpisah untuk masing-masing peran (15 menit tidak aktif)
+$activeScope = sessionScope();
+$isApi = isApiRequest();
+$apiScope = $isApi ? ($_GET['scope'] ?? '') : '';
+
+if (isset($_SESSION['auth_admin'])) {
+    $lastAdmin = (int) ($_SESSION['last_activity_admin'] ?? time());
+    if ((time() - $lastAdmin) > SESSION_IDLE_TIMEOUT) {
+        clearRoleSession('admin');
+        if (session_status() === PHP_SESSION_NONE) {
+            session_start();
+        }
+        if ($activeScope === 'admin' && !$isApi) {
+            setFlash('warning', 'Sesi Admin Anda telah berakhir karena tidak aktif selama 15 menit. Silakan masuk kembali.', 'admin');
+            redirect('login.php?role=admin&timeout=1');
+        }
+    } elseif ($activeScope === 'admin' || ($isApi && $apiScope === 'admin')) {
+        $_SESSION['last_activity_admin'] = time();
+    }
+}
+
+if (isset($_SESSION['auth_student'])) {
+    $lastStudent = (int) ($_SESSION['last_activity_student'] ?? time());
+    if ((time() - $lastStudent) > SESSION_IDLE_TIMEOUT) {
+        clearRoleSession('student');
+        if (session_status() === PHP_SESSION_NONE) {
+            session_start();
+        }
+        if ($activeScope === 'student' && !$isApi) {
+            setFlash('warning', 'Sesi Mahasiswa Anda telah berakhir karena tidak aktif selama 15 menit. Silakan masuk kembali.', 'student');
+            redirect('login.php?role=student&timeout=1');
+        }
+    } elseif (($activeScope === 'student' && !$isApi) || ($isApi && $apiScope === 'student')) {
+        $_SESSION['last_activity_student'] = time();
+    }
+}
+
+function currentStudent(): ?array
+{
+    return $_SESSION['auth_student'] ?? null;
+}
+
+function currentAdmin(): ?array
+{
+    return $_SESSION['auth_admin'] ?? null;
 }
 
 function currentUser(): ?array
 {
-    return $_SESSION['user'] ?? null;
+    return isAdminAreaRequest() ? currentAdmin() : currentStudent();
 }
 
-function isLoggedIn(): bool
+function isStudent(): bool
 {
-    return isset($_SESSION['user']['role']) && (isset($_SESSION['user']['user_id']) || isset($_SESSION['user']['admin_id']));
+    $u = currentStudent();
+    return is_array($u) && ($u['role'] ?? '') === 'student' && isset($u['user_id']);
 }
 
 function isAdmin(): bool
 {
-    return (currentUser()['role'] ?? '') === 'admin' && isset($_SESSION['user']['admin_id']);
+    $a = currentAdmin();
+    return is_array($a) && ($a['role'] ?? '') === 'admin' && isset($a['admin_id']);
+}
+
+function isLoggedIn(): bool
+{
+    return isAdminAreaRequest() ? isAdmin() : isStudent();
 }
 
 function isSuperAdmin(): bool
 {
-    return isAdmin() && ((currentUser()['admin_role'] ?? '') === 'super_admin');
+    return isAdmin() && ((currentAdmin()['admin_role'] ?? '') === 'super_admin');
 }
 
-function csrfToken(): string
+function csrfToken(?string $scope = null): string
 {
-    if (empty($_SESSION['csrf_token'])) {
-        $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
+    $key = ($scope ?? sessionScope()) === 'admin' ? 'csrf_token_admin' : 'csrf_token_student';
+    if (empty($_SESSION[$key])) {
+        $_SESSION[$key] = bin2hex(random_bytes(32));
     }
-    return $_SESSION['csrf_token'];
+    return $_SESSION[$key];
 }
 
-function csrfField(): string
+function csrfField(?string $scope = null): string
 {
-    return '<input type="hidden" name="csrf_token" value="' . e(csrfToken()) . '">';
+    return '<input type="hidden" name="csrf_token" value="' . e(csrfToken($scope)) . '">';
 }
 
-function verifyCsrfOrFail(): void
+function verifyCsrfOrFail(?string $scope = null): void
 {
+    $key = ($scope ?? sessionScope()) === 'admin' ? 'csrf_token_admin' : 'csrf_token_student';
     $token = $_POST['csrf_token'] ?? '';
-    $sessionToken = $_SESSION['csrf_token'] ?? '';
+    $sessionToken = $_SESSION[$key] ?? '';
     if (!is_string($token) || $sessionToken === '' || !hash_equals($sessionToken, $token)) {
         http_response_code(403);
         exit('403 Forbidden: Token keamanan (CSRF) tidak valid atau kedaluwarsa.');
@@ -341,32 +447,34 @@ function requireAdminReauthOrRedirect(
 
 function requireLogin(): array
 {
-    if (!isLoggedIn()) {
-        setFlash('warning', 'Silakan masuk terlebih dahulu untuk mengakses halaman ini.');
+    if (!isStudent() && !isAdmin()) {
+        setFlash('warning', 'Silakan masuk terlebih dahulu untuk mengakses halaman ini.', 'student');
         redirect('login.php');
     }
-    return currentUser();
+    return currentUser() ?? currentAdmin() ?? currentStudent();
 }
 
 function requireStudent(string $redirectForAdmin = 'admin/index.php', ?string $adminMsg = null): array
 {
-    $u = requireLogin();
-    if (isAdmin() || empty($u['user_id'])) {
-        setFlash('warning', $adminMsg ?? 'Fitur ini khusus akun Mahasiswa. Anda sedang masuk sebagai Admin.');
-        redirect($redirectForAdmin);
+    if (!isStudent()) {
+        $msg = isAdmin()
+            ? 'Fitur ini khusus akun Mahasiswa. Silakan masuk dengan akun Mahasiswa (sesi Admin Anda tetap aktif).'
+            : 'Silakan masuk terlebih dahulu menggunakan akun Mahasiswa.';
+        setFlash('warning', $msg, 'student');
+        redirect('login.php?role=student');
     }
-    return $u;
+    return currentStudent();
 }
 
 function requireAdmin(bool $requireSuperAdmin = false): array
 {
-    if (!isLoggedIn() || !isAdmin()) {
-        setFlash('danger', 'Akses ditolak. Halaman ini khusus Administrator.');
-        redirect(isLoggedIn() ? 'index.php' : 'login.php');
+    if (!isAdmin()) {
+        setFlash('danger', 'Silakan masuk sebagai Administrator untuk mengakses halaman ini.', 'admin');
+        redirect('login.php?role=admin');
     }
 
     $pdo = getDbConnection();
-    $adminId = (int) ($_SESSION['user']['admin_id'] ?? 0);
+    $adminId = (int) ($_SESSION['auth_admin']['admin_id'] ?? 0);
 
     // Selalu verifikasi status dan hak akses langsung dari database (jangan percaya session lama / input browser)
     $stmt = $pdo->prepare("SELECT admin_id, name, email, jabatan, admin_role, must_change_password, status FROM admins WHERE admin_id = ? LIMIT 1");
@@ -375,13 +483,15 @@ function requireAdmin(bool $requireSuperAdmin = false): array
 
     if (!$dbAdmin || $dbAdmin['status'] !== 'active') {
         logAdminActivity($pdo, $adminId ?: null, 'ACCESS_REVOKED', 'Akses ditolak karena akun admin tidak aktif atau tidak ditemukan.', 'admin', $adminId ?: null);
-        destroyCurrentSession();
-        session_start();
-        setFlash('danger', 'Sesi dihentikan: akun administrator Anda tidak aktif.');
-        redirect('login.php');
+        clearRoleSession('admin');
+        if (session_status() === PHP_SESSION_NONE) {
+            session_start();
+        }
+        setFlash('danger', 'Sesi dihentikan: akun administrator Anda tidak aktif.', 'admin');
+        redirect('login.php?role=admin');
     }
 
-    $_SESSION['user'] = [
+    $_SESSION['auth_admin'] = [
         'admin_id'             => (int) $dbAdmin['admin_id'],
         'name'                 => $dbAdmin['name'],
         'email'                => $dbAdmin['email'],
@@ -393,7 +503,7 @@ function requireAdmin(bool $requireSuperAdmin = false): array
 
     $currentScript = basename($_SERVER['PHP_SELF']);
     if ((int) $dbAdmin['must_change_password'] === 1 && !in_array($currentScript, ['ganti-password.php', 'logout.php'], true)) {
-        setFlash('warning', 'Anda wajib mengganti password awal sebelum menggunakan dashboard administrator.');
+        setFlash('warning', 'Anda wajib mengganti password awal sebelum menggunakan dashboard administrator.', 'admin');
         redirect('admin/ganti-password.php');
     }
 
@@ -403,21 +513,23 @@ function requireAdmin(bool $requireSuperAdmin = false): array
         exit('403 Forbidden: Akses ditolak. Fitur ini hanya untuk Super Admin pengelola akun.');
     }
 
-    return $_SESSION['user'];
+    return $_SESSION['auth_admin'];
 }
 
-function setFlash(string $type, string $message): void
+function setFlash(string $type, string $message, ?string $scope = null): void
 {
-    $_SESSION['flash'] = ['type' => $type, 'message' => $message];
+    $key = ($scope ?? sessionScope()) === 'admin' ? 'flash_admin' : 'flash_student';
+    $_SESSION[$key] = ['type' => $type, 'message' => $message];
 }
 
-function getFlash(): ?array
+function getFlash(?string $scope = null): ?array
 {
-    if (!isset($_SESSION['flash'])) {
+    $key = ($scope ?? sessionScope()) === 'admin' ? 'flash_admin' : 'flash_student';
+    if (!isset($_SESSION[$key])) {
         return null;
     }
-    $flash = $_SESSION['flash'];
-    unset($_SESSION['flash']);
+    $flash = $_SESSION[$key];
+    unset($_SESSION[$key]);
     return $flash;
 }
 
@@ -562,7 +674,8 @@ function parseHandoverPhotos(?string $raw): array
     return ['handover_photo' => $raw, 'identity_photo' => null];
 }
 
-function handoverDocUrl(int $handoverId, string $type = 'handover'): string
+function handoverDocUrl(int $handoverId, string $type = 'handover', ?string $scope = null): string
 {
-    return url('lihat-dokumen.php?id=' . $handoverId . '&type=' . ($type === 'identity' ? 'identity' : 'handover'));
+    $resolvedScope = $scope ?? sessionScope();
+    return url('lihat-dokumen.php?id=' . $handoverId . '&type=' . ($type === 'identity' ? 'identity' : 'handover') . '&scope=' . ($resolvedScope === 'admin' ? 'admin' : 'student'));
 }

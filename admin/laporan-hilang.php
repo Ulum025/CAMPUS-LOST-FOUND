@@ -71,6 +71,14 @@ $stmt = $pdo->prepare($sql);
 $stmt->execute($params);
 $reports = $stmt->fetchAll();
 
+// Ambil foto barang (jika tersedia di report_photos) untuk ditampilkan di modal detail
+$photosByReport = [];
+$photoRows = $pdo->query("SELECT report_id, photo_url, angle FROM report_photos ORDER BY FIELD(angle, 'front', 'back', 'side', 'detail'), photo_id ASC")->fetchAll();
+foreach ($photoRows as $pr) {
+    $photosByReport[(int) $pr['report_id']][] = $pr;
+}
+$angleLabels = ['front' => 'Depan', 'back' => 'Belakang', 'side' => 'Samping', 'detail' => 'Detail'];
+
 $pageTitle = 'Laporan Kehilangan';
 require __DIR__ . '/../includes/topbar_admin.php';
 ?>
@@ -117,24 +125,30 @@ require __DIR__ . '/../includes/topbar_admin.php';
         </tr>
       </thead>
       <tbody>
-        <?php foreach ($reports as $r): ?>
+        <?php if (empty($reports)): ?>
           <tr>
-            <td class="fw-semibold"><?= e($r['public_code']) ?></td>
-            <td>
-              <div class="fw-semibold" style="color: var(--warna-ink);"><?= e($r['item_name']) ?></div>
-              <div class="small text-muted"><?= e($r['category_name']) ?></div>
-            </td>
-            <td><?= e($r['reporter_name']) ?></td>
-            <td><?= renderLocationChips($r['location']) ?></td>
-            <td><?= e(formatTanggal($r['report_date'])) ?></td>
-            <td><?= renderStatusBadge($r['status']) ?></td>
-            <td>
-              <button type="button" class="btn btn-campus-mist btn-sm" data-bs-toggle="modal" data-bs-target="#lostDetailModal<?= (int) $r['report_id'] ?>">
-                Detail
-              </button>
-            </td>
+            <td colspan="7" class="text-center text-muted py-4 small">Tidak ada laporan kehilangan yang sesuai dengan filter.</td>
           </tr>
-        <?php endforeach; ?>
+        <?php else: ?>
+          <?php foreach ($reports as $r): ?>
+            <tr>
+              <td class="fw-semibold"><?= e($r['public_code']) ?></td>
+              <td>
+                <div class="fw-semibold" style="color: var(--warna-ink);"><?= e($r['item_name']) ?></div>
+                <div class="small text-muted"><?= e($r['category_name']) ?></div>
+              </td>
+              <td><?= e($r['reporter_name']) ?></td>
+              <td><?= renderLocationChips($r['location']) ?></td>
+              <td><?= e(formatTanggal($r['report_date'])) ?></td>
+              <td><?= renderStatusBadge($r['status']) ?></td>
+              <td>
+                <button type="button" class="btn btn-campus-mist btn-sm" data-bs-toggle="modal" data-bs-target="#lostDetailModal<?= (int) $r['report_id'] ?>">
+                  Detail
+                </button>
+              </td>
+            </tr>
+          <?php endforeach; ?>
+        <?php endif; ?>
       </tbody>
     </table>
   </div>
@@ -185,6 +199,27 @@ require __DIR__ . '/../includes/topbar_admin.php';
                 <hr class="my-2">
                 <div class="text-muted">Ciri Khusus (Privat)</div>
                 <div class="fw-semibold"><?= nl2br(e($r['private_details'])) ?></div>
+              <?php endif; ?>
+            </div>
+            <?php $repPhotos = $photosByReport[(int) $r['report_id']] ?? []; ?>
+            <div class="p-3 rounded-3 bg-light border mb-2 small">
+              <div class="fw-bold mb-2" style="color: var(--warna-ink);"><i class="bi bi-images me-1 text-primary"></i>Foto Barang</div>
+              <?php if (empty($repPhotos)): ?>
+                <div class="rounded-3 border bg-white text-center text-muted py-3 px-2" style="border-style: dashed !important;">
+                  <i class="bi bi-image fs-4 d-block mb-1 opacity-50"></i>
+                  <div>Belum ada foto barang dilampirkan.</div>
+                </div>
+              <?php else: ?>
+                <div class="row g-2">
+                  <?php foreach ($repPhotos as $rp): ?>
+                    <div class="<?= count($repPhotos) === 1 ? 'col-12' : 'col-4' ?>">
+                      <a href="<?= e(url($rp['photo_url'])) ?>" target="_blank" rel="noopener" class="d-block rounded-3 overflow-hidden border bg-white p-1 text-center text-decoration-none">
+                        <img src="<?= e(url($rp['photo_url'])) ?>" alt="Foto <?= e($r['item_name']) ?>" class="img-fluid rounded-2" style="max-height: <?= count($repPhotos) === 1 ? '200px' : '96px' ?>; width: 100%; object-fit: contain;">
+                        <div class="text-muted mt-1" style="font-size: 11px;"><?= e($angleLabels[$rp['angle']] ?? ucfirst($rp['angle'])) ?></div>
+                      </a>
+                    </div>
+                  <?php endforeach; ?>
+                </div>
               <?php endif; ?>
             </div>
             <?php if ($r['status'] === 'rejected'): ?>

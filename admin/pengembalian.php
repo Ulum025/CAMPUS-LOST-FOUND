@@ -215,8 +215,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['confirm_handover'], $
         setFlash(
             'success',
             $wasAlreadyReturned
-                ? "Dokumentasi serah terima {$cl['public_code']} berhasil ditambahkan."
-                : "Serah terima barang {$cl['public_code']} berhasil didokumentasikan dan status diubah menjadi Dikembalikan."
+                ? "Dokumentasi serah terima {$cl['public_code']} berhasil ditambahkan dan dipindahkan ke Riwayat Pengembalian (inventori out)."
+                : "Serah terima barang {$cl['public_code']} berhasil didokumentasikan. Barang otomatis keluar dari Inventaris (inventori out) dan masuk ke Riwayat Pengembalian."
         );
     } catch (Throwable $e) {
         if ($pdo->inTransaction()) {
@@ -231,8 +231,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['confirm_handover'], $
     redirect('admin/pengembalian.php');
 }
 
-// Daftar klaim yang menunggu pengambilan (approved) dan yang sudah dikembalikan
-$returns = $pdo->query("
+// Daftar antrean pengembalian aktif (menunggu pengambilan atau data lama yang belum ada dokumentasi)
+// Barang yang sudah dikembalikan beserta dokumentasi otomatis keluar dari sini & Inventaris ke Riwayat Pengembalian
+$q = trim($_GET['q'] ?? '');
+$retSql = "
     SELECT cl.*, r.item_name, r.public_code, r.storage_location, c.category_name,
            u.name AS owner_name, u.nim AS owner_nim, u.email AS owner_email,
            hr.id AS handover_id, hr.handover_photo, hr.handover_date, hr.identity_type,
@@ -244,9 +246,21 @@ $returns = $pdo->query("
     JOIN users u ON u.user_id = cl.user_id
     LEFT JOIN handover_records hr ON hr.claim_id = cl.claim_id
     LEFT JOIN admins a ON a.admin_id = hr.admin_id
-    WHERE cl.claim_status IN ('approved', 'returned')
-    ORDER BY FIELD(cl.claim_status, 'approved', 'returned'), cl.pickup_at DESC
-")->fetchAll();
+    WHERE (cl.claim_status = 'approved' OR (cl.claim_status = 'returned' AND hr.id IS NULL))
+";
+$retParams = [];
+if ($q !== '') {
+    $retSql .= " AND (r.public_code LIKE ? OR r.item_name LIKE ? OR u.name LIKE ? OR COALESCE(u.nim, '') LIKE ?)";
+    $likeQ = "%$q%";
+    $retParams[] = $likeQ;
+    $retParams[] = $likeQ;
+    $retParams[] = $likeQ;
+    $retParams[] = $likeQ;
+}
+$retSql .= " ORDER BY FIELD(cl.claim_status, 'approved', 'returned'), cl.pickup_at DESC";
+$retStmt = $pdo->prepare($retSql);
+$retStmt->execute($retParams);
+$returns = $retStmt->fetchAll();
 
 $pageTitle = 'Pengembalian';
 require __DIR__ . '/../includes/topbar_admin.php';
@@ -262,9 +276,21 @@ require __DIR__ . '/../includes/topbar_admin.php';
   </a>
 </div>
 
+<form method="get" class="campus-card p-3 mb-4 animate-fade-up">
+  <div class="row g-2 align-items-center">
+    <div class="col-md-9">
+      <input type="text" name="q" class="form-control" placeholder="Cari kode barang, nama barang, nama pemilik, atau NIM..." value="<?= e($q) ?>">
+    </div>
+    <div class="col-md-3 d-flex gap-2">
+      <button type="submit" class="btn btn-campus-primary flex-grow-1" style="background:#2F3185; border-color:#2F3185;">Filter</button>
+      <a href="<?= e(url('admin/pengembalian.php')) ?>" class="btn btn-campus-secondary">Reset</a>
+    </div>
+  </div>
+</form>
+
 <div class="campus-card p-4 animate-fade-up">
   <?php if (empty($returns)): ?>
-    <p class="text-muted small mb-0">Belum ada barang yang menunggu pengambilan atau dikembalikan.</p>
+    <p class="text-muted small mb-0"><?= $q !== '' ? 'Tidak ada data pengembalian yang sesuai dengan pencarian.' : 'Belum ada barang yang menunggu pengambilan atau dikembalikan.' ?></p>
   <?php else: ?>
     <div class="table-responsive">
       <table class="table align-middle mb-0">

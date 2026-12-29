@@ -4,17 +4,29 @@ require_once __DIR__ . '/../config/app.php';
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
 
-if (!isLoggedIn()) {
+$scope = $_GET['scope'] ?? '';
+if ($scope === 'admin') {
+    $user = currentAdmin();
+    $role = 'admin';
+    $id = $user['admin_id'] ?? null;
+} elseif ($scope === 'student') {
+    $user = currentStudent();
+    $role = 'student';
+    $id = $user['user_id'] ?? null;
+} else {
+    $user = currentStudent() ?? currentAdmin();
+    $role = ($user['role'] ?? '') === 'admin' ? 'admin' : 'student';
+    $id = $role === 'admin' ? ($user['admin_id'] ?? null) : ($user['user_id'] ?? null);
+}
+
+if (!$user || !$id) {
     http_response_code(401);
     echo json_encode(['unread' => 0, 'authenticated' => false]);
     exit;
 }
 
-$user = currentUser();
 $pdo = getDbConnection();
-$role = ($user['role'] ?? '') === 'admin' ? 'admin' : 'student';
-$id = $role === 'admin' ? ($user['admin_id'] ?? null) : ($user['user_id'] ?? null);
-$unread = getUnreadNotificationCount($pdo, $id ? (int) $id : null, $role);
+$unread = getUnreadNotificationCount($pdo, (int) $id, $role);
 
 // Sidik versi data untuk mendeteksi perubahan laporan, foto, klaim, verifikasi, jadwal, dan serah terima secara real-time
 $fpRow = $pdo->query("

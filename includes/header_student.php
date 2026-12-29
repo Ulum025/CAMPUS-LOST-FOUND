@@ -1,13 +1,13 @@
 <?php
 $pdo = getDbConnection();
-$user = currentUser();
+$user = currentStudent();
 $unreadCount = getUnreadNotificationCount(
     $pdo,
-    ($user['role'] ?? '') === 'admin' ? ($user['admin_id'] ?? null) : ($user['user_id'] ?? null),
-    $user['role'] ?? 'student'
+    $user['user_id'] ?? null,
+    'student'
 );
 $currentPage = basename($_SERVER['PHP_SELF']);
-$flash = getFlash();
+$flash = getFlash('student');
 ?>
 <!doctype html>
 <html lang="id">
@@ -19,7 +19,7 @@ $flash = getFlash();
   <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
   <link href="<?= e(url('assets/css/app.css')) ?>?v=20261224a" rel="stylesheet">
 </head>
-<body data-notif-poll="<?= $user ? e(url('api/notifikasi.php')) : '' ?>">
+<body data-notif-poll="<?= $user ? e(url('api/notifikasi.php?scope=student')) : '' ?>">
 <nav class="navbar navbar-expand-lg student-navbar py-2">
   <div class="container">
     <a class="navbar-brand d-flex align-items-center gap-2 text-decoration-none" href="<?= e(url('index.php')) ?>">
@@ -59,24 +59,24 @@ $flash = getFlash();
       </ul>
 
       <div class="d-flex align-items-center gap-2">
+        <?php if (isAdmin()): ?>
+          <a href="<?= e(url('admin/index.php')) ?>" class="btn btn-campus-mist btn-sm">
+            <i class="bi bi-shield-check me-1"></i> Ruang Admin
+          </a>
+        <?php endif; ?>
         <?php if ($user): ?>
-          <?php if (($user['role'] ?? '') === 'admin'): ?>
-            <a href="<?= e(url('admin/index.php')) ?>" class="btn btn-campus-mist btn-sm">
-              <i class="bi bi-shield-check me-1"></i> Ruang Admin
-            </a>
-          <?php endif; ?>
           <a href="<?= e(url('notifikasi.php')) ?>" class="btn btn-light position-relative rounded-circle p-2 border" title="Notifikasi" aria-label="Notifikasi">
             <i class="bi bi-bell" style="color: var(--warna-ink);"></i>
             <span class="notif-count-badge <?= $unreadCount > 0 ? '' : 'd-none' ?>" data-notif-badge><?= $unreadCount > 99 ? '99+' : (int) $unreadCount ?></span>
           </a>
-          <a href="<?= e(url('logout.php')) ?>" class="btn btn-campus-primary btn-sm px-3" style="background-color: var(--warna-ink); border-color: var(--warna-ink);">
+          <a href="<?= e(url('logout.php?role=student')) ?>" class="btn btn-campus-primary btn-sm px-3" style="background-color: var(--warna-ink); border-color: var(--warna-ink);">
             <i class="bi bi-box-arrow-right me-1"></i> Keluar
           </a>
         <?php else: ?>
           <a href="<?= e(url('notifikasi.php')) ?>" class="btn btn-light position-relative rounded-circle p-2 border" title="Notifikasi">
             <i class="bi bi-bell" style="color: var(--warna-ink);"></i>
           </a>
-          <a href="<?= e(url('login.php')) ?>" class="btn btn-campus-primary btn-sm px-3" style="background-color: var(--warna-ink); border-color: var(--warna-ink);">
+          <a href="<?= e(url('login.php?role=student')) ?>" class="btn btn-campus-primary btn-sm px-3" style="background-color: var(--warna-ink); border-color: var(--warna-ink);">
             <i class="bi bi-person me-1"></i> Masuk
           </a>
         <?php endif; ?>

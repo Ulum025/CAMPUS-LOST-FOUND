@@ -1,7 +1,7 @@
 <?php
 require_once __DIR__ . '/config/app.php';
 
-if (isLoggedIn()) {
+if (isStudent()) {
     redirect('index.php');
 }
 
@@ -36,14 +36,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $stmt->execute([$name, $nim, $email, $hash]);
             $userId = (int) $pdo->lastInsertId();
 
-            $_SESSION['user'] = [
+            session_regenerate_id(true);
+            $_SESSION['csrf_token_student'] = bin2hex(random_bytes(32));
+            $_SESSION['last_activity_student'] = time();
+            $_SESSION['auth_student'] = [
                 'user_id' => $userId,
                 'name'    => $name,
                 'nim'     => $nim,
                 'email'   => $email,
                 'role'    => 'student',
             ];
-            setFlash('success', 'Akun mahasiswa berhasil dibuat! Selamat datang di Campus Lost & Found.');
+            setFlash('success', 'Akun mahasiswa berhasil dibuat! Selamat datang di Campus Lost & Found.', 'student');
             redirect('index.php');
         }
     }

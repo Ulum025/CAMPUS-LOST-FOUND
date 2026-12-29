@@ -174,7 +174,6 @@ $filterStatus = trim($_GET['status'] ?? '');
 $filterDari = trim($_GET['dari'] ?? '');
 $filterSampai = trim($_GET['sampai'] ?? '');
 $hasHistoryFilter = $filterJenis !== '' || $filterStatus !== '' || $filterDari !== '' || $filterSampai !== '';
-$activeTab = ($_GET['tab'] ?? ($hasHistoryFilter ? 'riwayat' : 'baru')) === 'riwayat' ? 'riwayat' : 'baru';
 
 $histSql = "
     SELECT v.*,
@@ -253,20 +252,15 @@ require __DIR__ . '/../includes/topbar_admin.php';
 
 <!-- Tab Navigasi Atas -->
 <div class="verify-tabs animate-fade-up">
-  <a href="<?= e(url('admin/verifikasi-laporan.php?tab=baru')) ?>" class="verify-tab-link <?= $activeTab === 'baru' ? 'active' : '' ?>">
+  <a href="<?= e(url('admin/verifikasi-laporan.php')) ?>" class="verify-tab-link active">
     <i class="bi bi-file-earmark-check"></i>
     <span>Verifikasi Baru</span>
     <span class="verify-pill-count bg-danger text-white"><?= $totalQueue ?></span>
   </a>
-  <a href="<?= e(url('admin/verifikasi-laporan.php?tab=riwayat')) ?>" class="verify-tab-link <?= $activeTab === 'riwayat' ? 'active' : '' ?>">
-    <i class="bi bi-clock-history"></i>
-    <span>Riwayat Verifikasi</span>
-  </a>
 </div>
 
-<?php if ($activeTab === 'baru'): ?>
-  <!-- Bagian Atas: Antrean Verifikasi Baru -->
-  <div class="campus-card p-3 p-md-4 mb-4 animate-fade-up">
+<!-- Bagian Atas: Antrean Verifikasi Baru -->
+<div class="campus-card p-3 p-md-4 mb-4 animate-fade-up">
     <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
       <div>
         <h1 class="font-serif-display h4 mb-0" style="color: var(--warna-ink);">Verifikasi Baru</h1>
@@ -341,9 +335,8 @@ require __DIR__ . '/../includes/topbar_admin.php';
           </tbody>
         </table>
       </div>
-    <?php endif; ?>
-  </div>
-<?php endif; ?>
+  <?php endif; ?>
+</div>
 
 <!-- Bagian Bawah: Riwayat Verifikasi (read-only) -->
 <div class="campus-card p-3 p-md-4 animate-fade-up">
@@ -353,7 +346,6 @@ require __DIR__ . '/../includes/topbar_admin.php';
       <div class="small text-muted">Seluruh laporan dan klaim yang sudah diproses (disetujui atau ditolak).</div>
     </div>
     <form method="get" class="d-flex flex-wrap gap-2 align-items-center">
-      <input type="hidden" name="tab" value="riwayat">
       <select name="jenis" class="form-select form-select-sm" style="width: auto; min-width: 145px;">
         <option value="">Semua Jenis</option>
         <option value="lost" <?= $filterJenis === 'lost' ? 'selected' : '' ?>>Laporan Kehilangan</option>
@@ -369,7 +361,7 @@ require __DIR__ . '/../includes/topbar_admin.php';
       <input type="date" name="sampai" class="form-control form-control-sm" style="width: auto;" value="<?= e($filterSampai) ?>" title="Sampai tanggal">
       <button type="submit" class="btn btn-campus-primary btn-sm">Filter</button>
       <?php if ($hasHistoryFilter): ?>
-        <a href="<?= e(url('admin/verifikasi-laporan.php?tab=riwayat')) ?>" class="btn btn-campus-secondary btn-sm">Reset</a>
+        <a href="<?= e(url('admin/verifikasi-laporan.php')) ?>" class="btn btn-campus-secondary btn-sm">Reset</a>
       <?php endif; ?>
     </form>
   </div>

@@ -123,7 +123,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     redirect('admin/manajemen-admin.php');
 }
 
-$admins = $pdo->query('SELECT admin_id, name, email, jabatan, admin_role, must_change_password, status, last_login_at, created_at FROM admins ORDER BY admin_id ASC')->fetchAll();
+$q = trim($_GET['q'] ?? '');
+$admSql = 'SELECT admin_id, name, email, jabatan, admin_role, must_change_password, status, last_login_at, created_at FROM admins';
+$admParams = [];
+if ($q !== '') {
+    $admSql .= ' WHERE name LIKE ? OR email LIKE ? OR jabatan LIKE ?';
+    $likeQ = "%$q%";
+    $admParams[] = $likeQ;
+    $admParams[] = $likeQ;
+    $admParams[] = $likeQ;
+}
+$admSql .= ' ORDER BY admin_id ASC';
+$admStmt = $pdo->prepare($admSql);
+$admStmt->execute($admParams);
+$admins = $admStmt->fetchAll();
 
 $pageTitle = 'Manajemen Admin';
 require __DIR__ . '/../includes/topbar_admin.php';
@@ -138,6 +151,18 @@ require __DIR__ . '/../includes/topbar_admin.php';
     <i class="bi bi-person-plus me-1"></i> Tambah Admin Baru
   </button>
 </div>
+
+<form method="get" class="campus-card p-3 mb-4 animate-fade-up">
+  <div class="row g-2 align-items-center">
+    <div class="col-md-9">
+      <input type="text" name="q" class="form-control" placeholder="Cari nama admin, alamat email, atau jabatan..." value="<?= e($q) ?>">
+    </div>
+    <div class="col-md-3 d-flex gap-2">
+      <button type="submit" class="btn btn-campus-primary flex-grow-1">Filter</button>
+      <a href="<?= e(url('admin/manajemen-admin.php')) ?>" class="btn btn-campus-secondary">Reset</a>
+    </div>
+  </div>
+</form>
 
 <div class="campus-card p-4 animate-fade-up">
   <div class="table-responsive">
@@ -154,6 +179,11 @@ require __DIR__ . '/../includes/topbar_admin.php';
         </tr>
       </thead>
       <tbody>
+        <?php if (empty($admins)): ?>
+          <tr>
+            <td colspan="7" class="text-center text-muted py-4 small">Tidak ada akun administrator yang sesuai dengan pencarian.</td>
+          </tr>
+        <?php endif; ?>
         <?php foreach ($admins as $a): ?>
           <tr>
             <td class="fw-semibold">#<?= (int) $a['admin_id'] ?></td>

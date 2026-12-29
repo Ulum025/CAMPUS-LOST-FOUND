@@ -23,7 +23,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $newHash = hashSecurePassword($newPw);
         $pdo->prepare('UPDATE admins SET password_hash = ?, must_change_password = 0 WHERE admin_id = ?')
             ->execute([$newHash, $admin['admin_id']]);
-        $_SESSION['user']['must_change_password'] = 0;
+        $_SESSION['auth_admin']['must_change_password'] = 0;
 
         logAdminActivity($pdo, (int) $admin['admin_id'], 'CHANGE_OWN_PASSWORD', "Admin {$admin['name']} memperbarui password akunnya.", 'admin', (int) $admin['admin_id']);
         setFlash('success', 'Password Anda berhasil diperbarui.');
