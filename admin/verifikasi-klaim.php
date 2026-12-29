@@ -26,6 +26,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['claim_id'], $_POST['d
         setFlash('danger', 'Alasan penolakan wajib diisi agar mahasiswa dapat memperbaiki pengajuannya.');
     } else {
         if ($decision === 'approve') {
+            $otherActiveStmt = $pdo->prepare("SELECT COUNT(*) FROM claims WHERE report_id = ? AND claim_id <> ? AND claim_status IN ('approved', 'returned')");
+            $otherActiveStmt->execute([(int) $cl['report_id'], $cid]);
+            if ((int) $otherActiveStmt->fetchColumn() > 0) {
+                setFlash('warning', "Barang {$cl['public_code']} sudah memiliki klaim lain yang disetujui atau telah dikembalikan.");
+                redirect('admin/verifikasi-klaim.php');
+            }
             $pickupDt = $pickupAt !== '' ? date('Y-m-d H:i:s', strtotime($pickupAt)) : date('Y-m-d 10:00:00', strtotime('+1 day'));
             $pdo->prepare("UPDATE claims SET claim_status = 'approved', pickup_at = ?, pickup_location = ? WHERE claim_id = ?")
                 ->execute([$pickupDt, $pickupLoc, $cid]);
@@ -41,7 +47,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['claim_id'], $_POST['d
             setFlash('success', 'Klaim disetujui. Jadwal pengambilan telah dikirim ke mahasiswa.');
         } else {
             $pdo->prepare("UPDATE claims SET claim_status = 'rejected' WHERE claim_id = ?")->execute([$cid]);
-            $pdo->prepare("UPDATE reports SET status = 'published' WHERE report_id = ? AND status = 'claim'")->execute([$cl['report_id']]);
+            $remStmt = $pdo->prepare("SELECT COUNT(*) FROM claims WHERE report_id = ? AND claim_id <> ? AND claim_status IN ('pending', 'approved')");
+            $remStmt->execute([(int) $cl['report_id'], $cid]);
+            if ((int) $remStmt->fetchColumn() === 0) {
+                $pdo->prepare("UPDATE reports SET status = 'published' WHERE report_id = ? AND status = 'claim'")->execute([$cl['report_id']]);
+            }
             $pdo->prepare("INSERT INTO verifications (admin_id, report_id, claim_id, verification_type, verification_status, notes, check_method) VALUES (?, ?, ?, 'claim', 'rejected', ?, 'document')")
                 ->execute([$admin['admin_id'], $cl['report_id'], $cid, $notes]);
 

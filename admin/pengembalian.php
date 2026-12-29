@@ -190,6 +190,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['confirm_handover'], $
         $pdo->prepare("UPDATE reports SET status = 'returned' WHERE report_id = ?")
             ->execute([(int) $cl['report_id']]);
 
+        // Tutup otomatis klaim pending lain pada barang yang sama setelah serah terima selesai
+        $compStmt = $pdo->prepare("SELECT claim_id, user_id FROM claims WHERE report_id = ? AND claim_id <> ? AND claim_status = 'pending'");
+        $compStmt->execute([(int) $cl['report_id'], $cid]);
+        $otherPendingClaims = $compStmt->fetchAll();
+        $autoCloseNote = "Ditutup otomatis karena barang {$cl['public_code']} telah resmi diserahkan kepada pemilik terverifikasi.";
+        foreach ($otherPendingClaims as $opc) {
+            $pdo->prepare("UPDATE claims SET claim_status = 'rejected' WHERE claim_id = ?")->execute([(int) $opc['claim_id']]);
+            $pdo->prepare("INSERT INTO verifications (admin_id, report_id, claim_id, verification_type, verification_status, notes, check_method) VALUES (?, ?, ?, 'claim', 'rejected', ?, 'document')")
+                ->execute([(int) $admin['admin_id'], (int) $cl['report_id'], (int) $opc['claim_id'], $autoCloseNote]);
+        }
+
         $pdo->commit();
 
         logAdminActivity(
@@ -200,6 +211,23 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['confirm_handover'], $
             'handover',
             $handoverId
         );
+
+        foreach ($otherPendingClaims as $opc) {
+            logAdminActivity(
+                $pdo,
+                (int) $admin['admin_id'],
+                'AUTO_REJECT_CLAIM',
+                "Menutup otomatis klaim #{$opc['claim_id']} pada {$cl['public_code']} karena barang sudah diserahkan ke pemilik lain.",
+                'claim',
+                (int) $opc['claim_id']
+            );
+            addNotification(
+                $pdo,
+                (int) $opc['user_id'],
+                (int) $cl['report_id'],
+                "Pengajuan klaim Anda untuk {$cl['item_name']} ({$cl['public_code']}) ditutup otomatis karena barang telah resmi diserahkan kepada pemilik terverifikasi."
+            );
+        }
 
         $wasAlreadyReturned = $cl['claim_status'] === 'returned';
         if (!$wasAlreadyReturned) {

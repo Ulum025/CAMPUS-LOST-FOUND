@@ -3,14 +3,28 @@ require_once __DIR__ . '/../config/app.php';
 $admin = requireAdmin();
 $pdo = getDbConnection();
 
-// Hapus laporan penemuan langsung
+// Hapus laporan penemuan langsung (tolak penghapusan jika barang sudah dikembalikan/terdokumentasi/diarsipkan)
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['delete_found'], $_POST['report_id'])) {
     verifyCsrfOrFail();
     $rid = (int) $_POST['report_id'];
     if ($rid > 0) {
-        $pdo->prepare("DELETE FROM reports WHERE report_id = ? AND report_type = 'found'")->execute([$rid]);
-        logAdminActivity($pdo, (int) $admin['admin_id'], 'DELETE_FOUND_REPORT', "Menghapus laporan penemuan #$rid.", 'report', $rid);
-        setFlash('success', "Laporan penemuan #$rid berhasil dihapus.");
+        $delStmt = $pdo->prepare("
+            DELETE FROM reports
+            WHERE report_id = ?
+              AND report_type = 'found'
+              AND status NOT IN ('returned', 'closed')
+              AND NOT EXISTS (
+                  SELECT 1 FROM handover_records hr
+                  WHERE hr.item_id = reports.report_id AND hr.status IN ('returned', 'closed')
+              )
+        ");
+        $delStmt->execute([$rid]);
+        if ($delStmt->rowCount() > 0) {
+            logAdminActivity($pdo, (int) $admin['admin_id'], 'DELETE_FOUND_REPORT', "Menghapus laporan penemuan #$rid.", 'report', $rid);
+            setFlash('success', "Laporan penemuan #$rid berhasil dihapus.");
+        } else {
+            setFlash('warning', 'Laporan penemuan yang sudah dikembalikan/terdokumentasi atau diarsipkan tidak dapat dihapus.');
+        }
     }
     redirect('admin/laporan-temuan.php');
 }
@@ -98,7 +112,8 @@ $allowedStatuses = ['pending', 'verified', 'published', 'claim', 'returned', 'cl
 
 $sql = "
     SELECT r.*, c.category_name, a.name AS admin_name,
-           (SELECT rp.photo_url FROM report_photos rp WHERE rp.report_id = r.report_id ORDER BY rp.photo_id ASC LIMIT 1) AS thumb_url
+           (SELECT rp.photo_url FROM report_photos rp WHERE rp.report_id = r.report_id ORDER BY rp.photo_id ASC LIMIT 1) AS thumb_url,
+           (SELECT COUNT(*) FROM handover_records hr WHERE hr.item_id = r.report_id AND hr.status IN ('returned', 'closed')) AS handover_cnt
     FROM reports r
     JOIN categories c ON c.category_id = r.category_id
     LEFT JOIN admins a ON a.admin_id = r.admin_id
@@ -202,12 +217,18 @@ require __DIR__ . '/../includes/topbar_admin.php';
                   <button type="button" class="btn btn-campus-mist btn-sm" data-bs-toggle="modal" data-bs-target="#previewFoundPhoto<?= (int) $r['report_id'] ?>">
                     <i class="bi bi-images me-1"></i> Pratinjau
                   </button>
-                  <form method="post" onsubmit="return confirm('Hapus laporan penemuan ini secara permanen?');">
-                    <?= csrfField() ?>
-                    <input type="hidden" name="delete_found" value="1">
-                    <input type="hidden" name="report_id" value="<?= (int) $r['report_id'] ?>">
-                    <button type="submit" class="btn btn-campus-danger btn-sm" title="Hapus"><i class="bi bi-trash"></i></button>
-                  </form>
+                  <?php if (in_array($r['status'], ['returned', 'closed'], true) || (int) ($r['handover_cnt'] ?? 0) > 0): ?>
+                    <button type="button" class="btn btn-campus-secondary btn-sm" disabled title="Arsip barang yang sudah dikembalikan/ditutup tidak dapat dihapus">
+                      <i class="bi bi-lock"></i>
+                    </button>
+                  <?php else: ?>
+                    <form method="post" onsubmit="return confirm('Hapus laporan penemuan ini secara permanen?');">
+                      <?= csrfField() ?>
+                      <input type="hidden" name="delete_found" value="1">
+                      <input type="hidden" name="report_id" value="<?= (int) $r['report_id'] ?>">
+                      <button type="submit" class="btn btn-campus-danger btn-sm" title="Hapus"><i class="bi bi-trash"></i></button>
+                    </form>
+                  <?php endif; ?>
                 </div>
               </td>
             </tr>

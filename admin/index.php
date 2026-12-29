@@ -7,7 +7,7 @@ $pdo = getDbConnection();
 $kpiLost = (int) $pdo->query("SELECT COUNT(*) FROM reports WHERE report_type = 'lost'")->fetchColumn();
 $kpiFound = (int) $pdo->query("SELECT COUNT(*) FROM reports WHERE report_type = 'found'")->fetchColumn();
 $kpiPending = (int) $pdo->query("SELECT COUNT(*) FROM reports WHERE status = 'pending'")->fetchColumn();
-$kpiPublished = (int) $pdo->query("SELECT COUNT(*) FROM reports WHERE status = 'published'")->fetchColumn();
+$kpiPublished = (int) $pdo->query("SELECT COUNT(*) FROM reports WHERE report_type = 'found' AND status = 'published'")->fetchColumn();
 $kpiClaims = (int) $pdo->query("SELECT COUNT(*) FROM claims WHERE claim_status = 'pending'")->fetchColumn();
 $kpiReturned = (int) $pdo->query("SELECT COUNT(*) FROM reports WHERE status IN ('returned','closed')")->fetchColumn();
 $kpiReadyPickup = (int) $pdo->query("SELECT COUNT(*) FROM claims WHERE claim_status = 'approved'")->fetchColumn();
