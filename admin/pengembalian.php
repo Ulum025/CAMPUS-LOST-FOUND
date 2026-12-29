@@ -72,8 +72,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['confirm_handover'], $
     $identityType = ($_POST['identity_type'] ?? '') === 'KTP' ? 'KTP' : 'KTM';
     $identityVerified = isset($_POST['identity_verified']) ? 1 : 0;
     $handoverDateRaw = trim($_POST['handover_date'] ?? '');
-    $handoverDate = $handoverDateRaw !== '' ? date('Y-m-d H:i:s', strtotime($handoverDateRaw)) : date('Y-m-d H:i:s');
     $adminNotes = trim($_POST['admin_notes'] ?? '');
+
+    if ($handoverDateRaw === '' || strtotime($handoverDateRaw) === false) {
+        setFlash('danger', 'Tanggal & waktu serah terima wajib diisi.');
+        redirect('admin/pengembalian.php');
+    }
+    $handoverDate = date('Y-m-d H:i:s', strtotime($handoverDateRaw));
 
     $clStmt = $pdo->prepare("
         SELECT cl.*, r.item_name, r.public_code, r.status AS report_status, u.name AS owner_name, u.nim

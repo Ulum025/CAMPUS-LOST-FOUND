@@ -8,6 +8,7 @@ $error = '';
 $submittedReport = null;
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    verifyCsrfOrFail();
     $itemName = trim($_POST['item_name'] ?? '');
     $categoryId = (int) ($_POST['category_id'] ?? 0);
     $campus = trim($_POST['campus'] ?? '');
@@ -18,38 +19,80 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $description = trim($_POST['description'] ?? '');
     $privateDetails = trim($_POST['private_details'] ?? '');
 
-    if ($itemName === '' || $categoryId <= 0 || $campus === '' || $building === '' || $locationDetail === '' || $reportDate === '' || $description === '') {
-        $error = 'Mohon lengkapi semua kolom wajib termasuk pilihan Kampus, Gedung, dan detail lokasi.';
+    $errors = [];
+    if ($itemName === '') $errors[] = 'Nama barang wajib diisi.';
+    if ($categoryId <= 0) $errors[] = 'Kategori wajib dipilih.';
+    if ($campus === '' || $building === '' || $locationDetail === '') $errors[] = 'Kampus, gedung, dan detail lokasi wajib diisi.';
+    if ($reportDate === '' || strtotime($reportDate) === false) $errors[] = 'Tanggal dan waktu kehilangan wajib diisi.';
+    if ($description === '') $errors[] = 'Deskripsi umum barang wajib diisi.';
+    if ($privateDetails === '') $errors[] = 'Ciri khusus / detail privat wajib diisi.';
+
+    $photoErr = $_FILES['item_photo']['error'] ?? UPLOAD_ERR_NO_FILE;
+    if (empty($_FILES['item_photo']['name']) || $photoErr === UPLOAD_ERR_NO_FILE) {
+        $errors[] = 'Foto barang hilang wajib diunggah (JPG, PNG, atau WEBP maks. 5 MB).';
+    } elseif ($photoErr !== UPLOAD_ERR_OK) {
+        $errors[] = 'Foto barang gagal diunggah. Pastikan ukuran file sesuai batas server (maks. 5 MB).';
     } else {
-        $publicCode = generatePublicCode($pdo, 'lost');
-        $dateTime = date('Y-m-d H:i:s', strtotime($reportDate));
+        $ext = strtolower(pathinfo($_FILES['item_photo']['name'], PATHINFO_EXTENSION));
+        $fSize = (int) ($_FILES['item_photo']['size'] ?? 0);
+        if (!in_array($ext, ['jpg', 'jpeg', 'png', 'webp'], true)) {
+            $errors[] = 'Format foto barang wajib JPG, JPEG, PNG, atau WEBP.';
+        } elseif ($fSize <= 0 || $fSize > 5 * 1024 * 1024) {
+            $errors[] = 'Ukuran foto barang maksimal 5 MB.';
+        }
+    }
 
-        $stmt = $pdo->prepare("
-            INSERT INTO reports (user_id, category_id, report_type, item_name, description, private_details, location, report_date, status, public_code)
-            VALUES (?, ?, 'lost', ?, ?, ?, ?, ?, 'pending', ?)
-        ");
-        $stmt->execute([
-            $user['user_id'],
-            $categoryId,
-            $itemName,
-            $description,
-            $privateDetails !== '' ? $privateDetails : null,
-            $location,
-            $dateTime,
-            $publicCode,
-        ]);
-        $reportId = (int) $pdo->lastInsertId();
+    if (!empty($errors)) {
+        $error = implode(' ', $errors);
+    } else {
+        $uploadedPhoto = handlePhotoUpload($_FILES['item_photo'], 'reports');
+        if (!$uploadedPhoto) {
+            $error = 'Foto barang gagal disimpan di server. Silakan coba lagi.';
+        } else {
+            $publicCode = generatePublicCode($pdo, 'lost');
+            $dateTime = date('Y-m-d H:i:s', strtotime($reportDate));
 
-        // Notifikasi untuk pelapor & semua admin aktif
-        addNotification($pdo, (int) $user['user_id'], $reportId, "Laporan kehilangan $itemName ($publicCode) berhasil dikirim dan menunggu verifikasi petugas.");
-        notifyAllAdmins($pdo, $reportId, "Laporan kehilangan baru $publicCode ($itemName) dari {$user['name']} menunggu verifikasi.");
+            try {
+                $pdo->beginTransaction();
+                $stmt = $pdo->prepare("
+                    INSERT INTO reports (user_id, category_id, report_type, item_name, description, private_details, location, report_date, status, public_code)
+                    VALUES (?, ?, 'lost', ?, ?, ?, ?, ?, 'pending', ?)
+                ");
+                $stmt->execute([
+                    $user['user_id'],
+                    $categoryId,
+                    $itemName,
+                    $description,
+                    $privateDetails,
+                    $location,
+                    $dateTime,
+                    $publicCode,
+                ]);
+                $reportId = (int) $pdo->lastInsertId();
 
-        $submittedReport = [
-            'public_code' => $publicCode,
-            'item_name' => $itemName,
-            'location' => $location,
-            'report_date' => $dateTime,
-        ];
+                $pdo->prepare("INSERT INTO report_photos (report_id, photo_url, uploaded_by, angle) VALUES (?, ?, ?, 'front')")
+                    ->execute([$reportId, $uploadedPhoto, $user['user_id']]);
+                $pdo->commit();
+
+                // Notifikasi untuk pelapor & semua admin aktif
+                addNotification($pdo, (int) $user['user_id'], $reportId, "Laporan kehilangan $itemName ($publicCode) berhasil dikirim dan menunggu verifikasi petugas.");
+                notifyAllAdmins($pdo, $reportId, "Laporan kehilangan baru $publicCode ($itemName) dari {$user['name']} menunggu verifikasi.");
+
+                $submittedReport = [
+                    'public_code' => $publicCode,
+                    'item_name' => $itemName,
+                    'location' => $location,
+                    'report_date' => $dateTime,
+                ];
+            } catch (Throwable $e) {
+                if ($pdo->inTransaction()) {
+                    $pdo->rollBack();
+                }
+                @unlink(__DIR__ . '/' . $uploadedPhoto);
+                error_log('[Lost Report Submit Error] ' . $e->getMessage());
+                $error = 'Gagal menyimpan laporan kehilangan. Silakan coba kembali.';
+            }
+        }
     }
 }
 
@@ -93,7 +136,7 @@ require __DIR__ . '/includes/header_student.php';
     <div class="hero-banner-compact p-4 p-md-5 mb-4 animate-fade-up">
       <div class="small fw-semibold opacity-75 mb-1">PELAPORAN MAHASISWA</div>
       <h1 class="font-serif-display h2 mb-1">Laporkan barang hilang</h1>
-      <p class="mb-0 opacity-90 small">Isi data dan ciri barang secara lengkap (tanpa unggah foto sesuai alur sistem).</p>
+      <p class="mb-0 opacity-90 small">Isi seluruh data, ciri barang, dan unggah foto barang secara lengkap.</p>
     </div>
 
     <div class="row justify-content-center animate-fade-up">
@@ -103,7 +146,8 @@ require __DIR__ . '/includes/header_student.php';
             <div class="alert alert-danger py-2 small rounded-3"><?= e($error) ?></div>
           <?php endif; ?>
 
-          <form method="post" action="<?= e(url('lapor-hilang.php')) ?>">
+          <form method="post" action="<?= e(url('lapor-hilang.php')) ?>" enctype="multipart/form-data">
+            <?= csrfField() ?>
             <div class="row g-3">
               <div class="col-md-6">
                 <label class="form-label small fw-semibold">Nama barang *</label>
@@ -137,8 +181,16 @@ require __DIR__ . '/includes/header_student.php';
                 <textarea name="description" rows="3" class="form-control" placeholder="Jelaskan warna, ukuran, merek, dan kondisi barang..." required><?= e($_POST['description'] ?? '') ?></textarea>
               </div>
               <div class="col-12">
-                <label class="form-label small fw-semibold">Ciri khusus / detail privat (hanya dilihat petugas)</label>
-                <textarea name="private_details" rows="2" class="form-control" placeholder="Contoh: Stiker khusus, nomor seri, isi di dalam dompet/tas untuk verifikasi kepemilikan..."><?= e($_POST['private_details'] ?? '') ?></textarea>
+                <label class="form-label small fw-semibold">Ciri khusus / detail privat (hanya dilihat petugas) *</label>
+                <textarea name="private_details" rows="2" class="form-control" placeholder="Contoh: Stiker khusus, nomor seri, isi di dalam dompet/tas untuk verifikasi kepemilikan..." required><?= e($_POST['private_details'] ?? '') ?></textarea>
+              </div>
+              <div class="col-12">
+                <label class="form-label small fw-semibold">Foto barang hilang * <span class="badge rounded-pill ms-1" style="background:#FCE0E0; color:#A52828; font-size: 10.5px;">Wajib</span></label>
+                <input type="file" name="item_photo" id="lostItemPhotoInput" class="form-control form-control-sm mb-2" accept=".jpg,.jpeg,.png,.webp" required>
+                <div class="upload-dropzone text-center p-3 d-flex align-items-center justify-content-center" style="min-height: 120px;" role="button" tabindex="0" data-dropzone="lostItemPhotoInput">
+                  <img data-dropzone-img src="" alt="Preview foto barang hilang" class="img-fluid rounded-2 d-none" style="max-height: 140px; object-fit: contain;">
+                  <span data-dropzone-placeholder class="small text-muted"><i class="bi bi-cloud-arrow-up fs-3 d-block mb-1 text-primary"></i>Klik atau tarik foto barang ke sini (JPG, PNG, WEBP maks. 5 MB)</span>
+                </div>
               </div>
             </div>
 

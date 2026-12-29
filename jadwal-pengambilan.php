@@ -38,47 +38,52 @@ require __DIR__ . '/includes/header_student.php';
         <a href="<?= e(url('aktivitas.php')) ?>" class="btn btn-campus-secondary btn-sm">Cek Aktivitas Saya</a>
       </div>
     <?php else: ?>
-      <div class="row g-3">
+      <div class="row g-4 align-items-start">
         <?php foreach ($schedules as $s): ?>
-          <div class="col-md-6">
-            <div class="p-4 rounded-4 border bg-light h-100">
-              <div class="d-flex justify-content-between align-items-start mb-2">
-                <span class="badge text-bg-light border"><?= e($s['public_code']) ?></span>
+          <div class="col-lg-6">
+            <div class="schedule-card">
+              <div class="d-flex justify-content-between align-items-center gap-2 mb-2">
+                <span class="badge text-bg-light border fw-semibold px-2 py-1" style="color: var(--warna-ink);"><?= e($s['public_code']) ?></span>
                 <?= renderStatusBadge($s['claim_status']) ?>
               </div>
-              <h3 class="font-serif-display h4 mb-2" style="color: var(--warna-ink);"><?= e($s['item_name']) ?></h3>
+              <h3 class="font-serif-display h4 mb-3" style="color: var(--warna-ink);"><?= e($s['item_name']) ?></h3>
               <?php
               $isDone = $s['claim_status'] === 'returned';
               $steps = [
-                ['label' => 'Klaim Dikirim', 'done' => true],
-                ['label' => 'Disetujui', 'done' => true],
-                ['label' => 'Ambil di Pos', 'done' => $isDone, 'current' => !$isDone],
-                ['label' => 'Dikembalikan', 'done' => $isDone],
+                ['label' => 'Klaim Dikirim', 'state' => 'is-done'],
+                ['label' => 'Disetujui', 'state' => 'is-done'],
+                ['label' => 'Ambil di Pos', 'state' => $isDone ? 'is-done' : 'is-current'],
+                ['label' => 'Dikembalikan', 'state' => $isDone ? 'is-done' : ''],
               ];
               ?>
-              <div class="d-flex align-items-center justify-content-between gap-1 my-3 px-1">
-                <?php foreach ($steps as $i => $st):
-                  $circleBg = $st['done'] ? '#1CBDB3' : (!empty($st['current']) ? '#2F3185' : '#dce4ee');
-                  $circleColor = ($st['done'] || !empty($st['current'])) ? '#fff' : '#6c7a8d';
-                ?>
-                  <div class="text-center flex-fill" style="min-width: 0;">
-                    <div class="d-inline-flex align-items-center justify-content-center rounded-circle fw-bold mb-1" style="width: 24px; height: 24px; font-size: 11px; background: <?= $circleBg ?>; color: <?= $circleColor ?>;">
-                      <?= $st['done'] ? '<i class="bi bi-check-lg"></i>' : ($i + 1) ?>
-                    </div>
-                    <div class="text-truncate" style="font-size: 10.5px; color: <?= ($st['done'] || !empty($st['current'])) ? '#203b60' : '#6c7a8d' ?>; font-weight: <?= !empty($st['current']) ? '700' : '500' ?>;"><?= e($st['label']) ?></div>
-                  </div>
-                  <?php if ($i < count($steps) - 1): ?>
-                    <div style="height: 2px; flex: 0 0 12px; margin-bottom: 16px; background: <?= $st['done'] ? '#1CBDB3' : '#dce4ee' ?>;"></div>
-                  <?php endif; ?>
-                <?php endforeach; ?>
+              <div class="schedule-stepper-box mb-3">
+                <ol class="clf-stepper">
+                  <?php foreach ($steps as $i => $st): ?>
+                    <li class="clf-step <?= e($st['state']) ?>">
+                      <div class="clf-step-circle">
+                        <?= $st['state'] === 'is-done' ? '<i class="bi bi-check-lg"></i>' : ($i + 1) ?>
+                      </div>
+                      <div class="clf-step-label"><?= e($st['label']) ?></div>
+                    </li>
+                  <?php endforeach; ?>
+                </ol>
               </div>
-              <div class="small text-muted d-flex flex-column gap-1">
-                <div><i class="bi bi-calendar-event me-2 text-primary"></i><strong>Jadwal:</strong> <?= e($s['pickup_at'] ? date('d M Y, H:i', strtotime($s['pickup_at'])) . ' WIB' : 'Segera konfirmasi di pos') ?></div>
-                <div><i class="bi bi-geo-alt me-2 text-primary"></i><strong>Lokasi:</strong> <?= e($s['pickup_location'] ?: ($s['storage_location'] ?: 'Pos Induk Lost & Found')) ?></div>
-                <?php if ($s['returned_at'] || !empty($s['handover_date'])): ?>
-                  <div class="text-success fw-semibold mt-1"><i class="bi bi-check-circle me-1"></i>Barang telah dikembalikan pada <?= e(formatTanggal($s['handover_date'] ?: $s['returned_at'])) ?><?= !empty($s['identity_type']) ? ' (Verifikasi ' . e($s['identity_type']) . ')' : '' ?></div>
-                <?php endif; ?>
+              <div class="schedule-meta-box small text-muted d-flex flex-column gap-1">
+                <div class="d-flex align-items-start gap-2">
+                  <i class="bi bi-calendar-event text-primary mt-1"></i>
+                  <div><strong style="color: var(--warna-ink);">Jadwal:</strong> <?= e($s['pickup_at'] ? date('d M Y, H:i', strtotime($s['pickup_at'])) . ' WIB' : 'Segera konfirmasi di pos') ?></div>
+                </div>
+                <div class="d-flex align-items-start gap-2">
+                  <i class="bi bi-geo-alt text-primary mt-1"></i>
+                  <div><strong style="color: var(--warna-ink);">Lokasi:</strong> <?= e($s['pickup_location'] ?: ($s['storage_location'] ?: 'Pos Induk Lost & Found')) ?></div>
+                </div>
               </div>
+              <?php if ($s['returned_at'] || !empty($s['handover_date'])): ?>
+                <div class="mt-2 px-3 py-2 rounded-3 small fw-semibold d-flex align-items-center gap-2" style="background: #CCF0ED; color: #126B65;">
+                  <i class="bi bi-check-circle-fill"></i>
+                  <span>Barang telah dikembalikan pada <?= e(formatTanggal($s['handover_date'] ?: $s['returned_at'])) ?><?= !empty($s['identity_type']) ? ' &middot; Verifikasi ' . e($s['identity_type']) : '' ?></span>
+                </div>
+              <?php endif; ?>
 
               <?php if (!empty($s['handover_id'])):
                 $sHid = (int) $s['handover_id'];
@@ -86,37 +91,47 @@ require __DIR__ . '/includes/header_student.php';
                 $sIdExt = $sPhotos['identity_photo'] ? strtolower(pathinfo($sPhotos['identity_photo'], PATHINFO_EXTENSION)) : '';
               ?>
                 <div class="mt-3 pt-3 border-top">
-                  <div class="small fw-semibold mb-2" style="color: var(--warna-ink);">
-                    <i class="bi bi-file-earmark-check me-1 text-primary"></i>Dokumentasi Serah Terima
+                  <div class="small fw-semibold mb-2 d-flex align-items-center gap-1" style="color: var(--warna-ink);">
+                    <i class="bi bi-file-earmark-check text-primary"></i>
+                    <span>Dokumentasi Serah Terima</span>
                   </div>
-                  <div class="row g-2 align-items-start">
+                  <div class="row g-2">
                     <?php if ($sPhotos['handover_photo']): ?>
                       <div class="col-6">
-                        <a href="<?= e(handoverDocUrl($sHid, 'handover')) ?>" target="_blank" rel="noopener" class="d-block border rounded-3 bg-white p-1 text-center text-decoration-none">
-                          <img src="<?= e(handoverDocUrl($sHid, 'handover')) ?>" alt="Foto serah terima" class="img-fluid rounded-2" style="max-height: 110px; object-fit: cover;">
-                          <div class="small text-muted mt-1" style="font-size: 11px;">Foto Serah Terima</div>
+                        <a href="<?= e(handoverDocUrl($sHid, 'handover')) ?>" target="_blank" rel="noopener" class="schedule-doc-card">
+                          <div class="schedule-doc-frame">
+                            <img src="<?= e(handoverDocUrl($sHid, 'handover')) ?>" alt="Foto Serah Terima · <?= e($s['item_name']) ?>">
+                            <span class="schedule-doc-zoom-hint"><i class="bi bi-zoom-in"></i></span>
+                          </div>
+                          <div class="small text-muted text-center mt-1" style="font-size: 11.5px;">Foto Serah Terima</div>
                         </a>
                       </div>
                     <?php endif; ?>
                     <?php if ($sPhotos['identity_photo']): ?>
                       <div class="col-6">
-                        <a href="<?= e(handoverDocUrl($sHid, 'identity')) ?>" target="_blank" rel="noopener" class="d-block border rounded-3 bg-white p-2 text-center text-decoration-none">
-                          <?php if ($sIdExt === 'pdf'): ?>
-                            <i class="bi bi-file-earmark-pdf-fill text-danger fs-2 d-block"></i>
-                          <?php else: ?>
-                            <img src="<?= e(handoverDocUrl($sHid, 'identity')) ?>" alt="Dokumen identitas" class="img-fluid rounded-2" style="max-height: 110px; object-fit: cover;">
-                          <?php endif; ?>
-                          <div class="small text-muted mt-1" style="font-size: 11px;">Identitas (<?= e($s['identity_type']) ?>)</div>
+                        <a href="<?= e(handoverDocUrl($sHid, 'identity')) ?>" target="_blank" rel="noopener" class="schedule-doc-card">
+                          <div class="schedule-doc-frame">
+                            <?php if ($sIdExt === 'pdf'): ?>
+                              <div class="text-center">
+                                <i class="bi bi-file-earmark-pdf-fill text-danger fs-1 d-block"></i>
+                                <span class="small text-muted">Buka PDF</span>
+                              </div>
+                            <?php else: ?>
+                              <img src="<?= e(handoverDocUrl($sHid, 'identity')) ?>" alt="Identitas (<?= e($s['identity_type']) ?>) · <?= e($s['item_name']) ?>">
+                              <span class="schedule-doc-zoom-hint"><i class="bi bi-zoom-in"></i></span>
+                            <?php endif; ?>
+                          </div>
+                          <div class="small text-muted text-center mt-1" style="font-size: 11.5px;">Identitas (<?= e($s['identity_type']) ?>)</div>
                         </a>
                       </div>
                     <?php endif; ?>
                   </div>
-                  <div class="small text-muted mt-2">
+                  <div class="small text-muted mt-2 pt-1 d-flex flex-column gap-1">
                     <?php if (!empty($s['handover_admin_name'])): ?>
-                      <div><strong>Diserahkan oleh:</strong> <?= e($s['handover_admin_name']) ?></div>
+                      <div><strong style="color: var(--warna-ink);">Diserahkan oleh:</strong> <?= e($s['handover_admin_name']) ?></div>
                     <?php endif; ?>
                     <?php if (!empty($s['handover_notes'])): ?>
-                      <div><strong>Catatan:</strong> <?= e($s['handover_notes']) ?></div>
+                      <div><strong style="color: var(--warna-ink);">Catatan:</strong> <?= e($s['handover_notes']) ?></div>
                     <?php endif; ?>
                   </div>
                 </div>

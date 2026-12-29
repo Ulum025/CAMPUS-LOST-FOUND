@@ -354,4 +354,217 @@ document.addEventListener('DOMContentLoaded', () => {
       if (document.visibilityState === 'visible') pollServer();
     });
   }
+
+  // Global Lightbox Foto: klik foto mana saja untuk perbesar, zoom (+/-, scroll, double-click), & geser (pan)
+  const lightboxEl = document.createElement('div');
+  lightboxEl.className = 'clf-lightbox';
+  lightboxEl.setAttribute('role', 'dialog');
+  lightboxEl.setAttribute('aria-modal', 'true');
+  lightboxEl.setAttribute('aria-label', 'Pratinjau foto');
+  lightboxEl.innerHTML = [
+    '<div class="clf-lightbox-bar">',
+    '  <div class="clf-lightbox-title" data-lb-title>Pratinjau Foto</div>',
+    '  <div class="clf-lightbox-controls">',
+    '    <button type="button" class="clf-lb-btn" data-lb-zoom-out title="Perkecil (-)" aria-label="Perkecil"><i class="bi bi-zoom-out"></i></button>',
+    '    <span class="clf-lb-zoom-label" data-lb-zoom-label>100%</span>',
+    '    <button type="button" class="clf-lb-btn" data-lb-zoom-in title="Perbesar (+)" aria-label="Perbesar"><i class="bi bi-zoom-in"></i></button>',
+    '    <button type="button" class="clf-lb-btn" data-lb-reset title="Reset ukuran (0)">Reset</button>',
+    '    <button type="button" class="clf-lb-btn" data-lb-close title="Tutup (Esc)" aria-label="Tutup"><i class="bi bi-x-lg"></i></button>',
+    '  </div>',
+    '</div>',
+    '<div class="clf-lightbox-stage" data-lb-stage>',
+    '  <img class="clf-lightbox-img" data-lb-img src="" alt="Pratinjau foto" draggable="false">',
+    '  <div class="clf-lightbox-hint">Scroll / double-klik untuk zoom &middot; Seret foto saat diperbesar &middot; Esc untuk tutup</div>',
+    '</div>',
+  ].join('');
+  document.body.appendChild(lightboxEl);
+
+  const lbImg = lightboxEl.querySelector('[data-lb-img]');
+  const lbStage = lightboxEl.querySelector('[data-lb-stage]');
+  const lbTitle = lightboxEl.querySelector('[data-lb-title]');
+  const lbZoomLabel = lightboxEl.querySelector('[data-lb-zoom-label]');
+  const lbZoomIn = lightboxEl.querySelector('[data-lb-zoom-in]');
+  const lbZoomOut = lightboxEl.querySelector('[data-lb-zoom-out]');
+  const lbReset = lightboxEl.querySelector('[data-lb-reset]');
+  const lbClose = lightboxEl.querySelector('[data-lb-close]');
+
+  let lbScale = 1;
+  let lbX = 0;
+  let lbY = 0;
+  let lbDragging = false;
+  let lbMoved = false;
+  let lbStartX = 0;
+  let lbStartY = 0;
+
+  const LB_MIN = 0.5;
+  const LB_MAX = 4;
+  const LB_STEP = 0.25;
+
+  const applyLbTransform = () => {
+    lbScale = Math.min(LB_MAX, Math.max(LB_MIN, Math.round(lbScale * 100) / 100));
+    if (lbScale <= 1) {
+      lbX = 0;
+      lbY = 0;
+    }
+    lbImg.style.transform = `translate(${lbX}px, ${lbY}px) scale(${lbScale})`;
+    lbZoomLabel.textContent = `${Math.round(lbScale * 100)}%`;
+    lbStage.classList.toggle('is-zoomed', lbScale > 1);
+    lbZoomOut.disabled = lbScale <= LB_MIN;
+    lbZoomIn.disabled = lbScale >= LB_MAX;
+  };
+
+  const openLightbox = (src, title) => {
+    if (!src) return;
+    lbImg.src = src;
+    lbImg.alt = title || 'Pratinjau foto';
+    lbTitle.textContent = title || 'Pratinjau Foto';
+    lbScale = 1;
+    lbX = 0;
+    lbY = 0;
+    applyLbTransform();
+    lightboxEl.classList.add('is-open');
+    document.body.dataset.lbPrevOverflow = document.body.style.overflow || '';
+    document.body.style.overflow = 'hidden';
+  };
+
+  const closeLightbox = () => {
+    if (!lightboxEl.classList.contains('is-open')) return;
+    lightboxEl.classList.remove('is-open');
+    lbImg.src = '';
+    document.body.style.overflow = document.body.dataset.lbPrevOverflow || '';
+    delete document.body.dataset.lbPrevOverflow;
+  };
+
+  const isExcludedLightboxImg = (img) => {
+    if (!img || !img.src) return true;
+    if (img.classList.contains('clf-lightbox-img')) return true;
+    if (img.hasAttribute('data-no-lightbox')) return true;
+    if (img.closest('[data-dropzone]')) return true;
+    if (img.closest('.navbar-brand, .admin-sidebar, .student-footer, .hero-banner, .hero-banner-compact, .login-stage')) return true;
+    const rawSrc = img.getAttribute('src') || '';
+    if (!rawSrc || rawSrc.includes('imgLogo') || rawSrc.includes('imgIlustrasi')) return true;
+    return false;
+  };
+
+  const isImageLink = (link) => {
+    const href = (link.getAttribute('href') || '').toLowerCase();
+    if (!href || href.endsWith('.pdf')) return false;
+    return /\.(jpe?g|png|webp|gif|bmp)(\?.*)?$/.test(href) || href.includes('lihat-dokumen.php');
+  };
+
+  document.addEventListener('click', (e) => {
+    const img = e.target.closest('img');
+    if (img && !isExcludedLightboxImg(img)) {
+      const link = img.closest('a');
+      if (link && !isImageLink(link)) return;
+      e.preventDefault();
+      e.stopPropagation();
+      e.stopImmediatePropagation();
+      const title = img.alt || (link ? link.textContent.trim() : '') || 'Pratinjau Foto';
+      openLightbox(img.currentSrc || img.src, title);
+      return;
+    }
+
+    const linkWithImg = e.target.closest('a');
+    if (linkWithImg && linkWithImg.querySelector('img') && isImageLink(linkWithImg)) {
+      const innerImg = linkWithImg.querySelector('img');
+      if (!isExcludedLightboxImg(innerImg)) {
+        e.preventDefault();
+        e.stopPropagation();
+        e.stopImmediatePropagation();
+        const title = innerImg.alt || linkWithImg.textContent.trim() || 'Pratinjau Foto';
+        openLightbox(innerImg.currentSrc || innerImg.src, title);
+      }
+    }
+  }, true);
+
+  lbZoomIn.addEventListener('click', () => {
+    lbScale += LB_STEP;
+    applyLbTransform();
+  });
+  lbZoomOut.addEventListener('click', () => {
+    lbScale -= LB_STEP;
+    applyLbTransform();
+  });
+  lbReset.addEventListener('click', () => {
+    lbScale = 1;
+    lbX = 0;
+    lbY = 0;
+    applyLbTransform();
+  });
+  lbClose.addEventListener('click', closeLightbox);
+
+  lbStage.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    lbScale += e.deltaY < 0 ? LB_STEP : -LB_STEP;
+    applyLbTransform();
+  }, { passive: false });
+
+  lbImg.addEventListener('dblclick', (e) => {
+    e.stopPropagation();
+    if (lbScale > 1.05) {
+      lbScale = 1;
+      lbX = 0;
+      lbY = 0;
+    } else {
+      lbScale = 2;
+    }
+    applyLbTransform();
+  });
+
+  lbStage.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0 || lbScale <= 1) return;
+    lbDragging = true;
+    lbMoved = false;
+    lbStartX = e.clientX - lbX;
+    lbStartY = e.clientY - lbY;
+    lbStage.classList.add('is-dragging');
+    lbStage.setPointerCapture(e.pointerId);
+  });
+
+  lbStage.addEventListener('pointermove', (e) => {
+    if (!lbDragging) return;
+    const nx = e.clientX - lbStartX;
+    const ny = e.clientY - lbStartY;
+    if (Math.abs(nx - lbX) > 3 || Math.abs(ny - lbY) > 3) lbMoved = true;
+    lbX = nx;
+    lbY = ny;
+    lbImg.style.transform = `translate(${lbX}px, ${lbY}px) scale(${lbScale})`;
+  });
+
+  const endDrag = () => {
+    if (!lbDragging) return;
+    lbDragging = false;
+    lbStage.classList.remove('is-dragging');
+  };
+  lbStage.addEventListener('pointerup', endDrag);
+  lbStage.addEventListener('pointercancel', endDrag);
+
+  lbStage.addEventListener('click', (e) => {
+    if (lbMoved) {
+      lbMoved = false;
+      return;
+    }
+    if (e.target === lbStage) {
+      closeLightbox();
+    }
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if (!lightboxEl.classList.contains('is-open')) return;
+    if (e.key === 'Escape') {
+      closeLightbox();
+    } else if (e.key === '+' || e.key === '=') {
+      lbScale += LB_STEP;
+      applyLbTransform();
+    } else if (e.key === '-') {
+      lbScale -= LB_STEP;
+      applyLbTransform();
+    } else if (e.key === '0') {
+      lbScale = 1;
+      lbX = 0;
+      lbY = 0;
+      applyLbTransform();
+    }
+  });
 });

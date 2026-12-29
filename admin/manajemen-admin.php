@@ -11,12 +11,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if ($act === 'create') {
         $name = trim($_POST['name'] ?? '');
         $email = strtolower(trim($_POST['email'] ?? ''));
-        $jabatan = trim($_POST['jabatan'] ?? 'Petugas Lost & Found');
+        $jabatan = trim($_POST['jabatan'] ?? '');
         $adminRole = ($_POST['admin_role'] ?? 'officer') === 'super_admin' ? 'super_admin' : 'officer';
         $password = $_POST['password'] ?? '';
 
-        if ($name === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
-            setFlash('danger', 'Nama dan email valid wajib diisi.');
+        if ($name === '' || $jabatan === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            setFlash('danger', 'Nama, jabatan, dan email valid wajib diisi.');
         } elseif (!isStrongAdminPassword($password)) {
             setFlash('danger', 'Password awal wajib 8-12 karakter dan memiliki huruf besar, huruf kecil, angka, serta simbol.');
         } else {
@@ -53,8 +53,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         if (!$target) {
             setFlash('danger', 'Akun admin tidak ditemukan.');
-        } elseif ($name === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
-            setFlash('danger', 'Nama dan email valid wajib diisi.');
+        } elseif ($name === '' || $jabatan === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            setFlash('danger', 'Nama, jabatan, dan email valid wajib diisi.');
         } else {
             $dup = $pdo->prepare('SELECT admin_id FROM admins WHERE email = ? AND admin_id <> ? LIMIT 1');
             $dup->execute([$email, $targetId]);

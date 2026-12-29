@@ -151,23 +151,24 @@ require __DIR__ . '/includes/header_student.php';
   <!-- Alur Layanan -->
   <div class="flow-strip p-4 mb-4">
     <h3 class="font-serif-display h5 text-center mb-4" style="color: var(--warna-ink);">Alur Layanan Campus Lost &amp; Found</h3>
-    <div class="row g-3 text-center">
-      <?php
-      $steps = [
-        ['1', 'Masuk Akun', 'Masuk menggunakan akun kampus Anda.'],
-        ['2', 'Cari atau Laporkan', 'Cari barang temuan atau laporkan barang yang hilang.'],
-        ['3', 'Verifikasi', 'Petugas memverifikasi data dan ciri barang.'],
-        ['4', 'Disetujui', 'Jika data sesuai, status klaim disetujui.'],
-        ['5', 'Ambil Barang', 'Ambil barang di Pos Lost & Found dengan identitas.'],
-      ];
-      foreach ($steps as $st): ?>
-        <div class="col-6 col-md">
-          <div class="step-badge-num mb-2"><?= e($st[0]) ?></div>
-          <div class="fw-bold small" style="color: var(--warna-ink);"><?= e($st[1]) ?></div>
-          <div class="text-muted" style="font-size: 12px;"><?= e($st[2]) ?></div>
-        </div>
+    <?php
+    $steps = [
+      ['1', 'Masuk Akun', 'Masuk menggunakan akun kampus Anda.'],
+      ['2', 'Cari atau Laporkan', 'Cari barang temuan atau laporkan barang yang hilang.'],
+      ['3', 'Verifikasi', 'Petugas memverifikasi data dan ciri barang.'],
+      ['4', 'Disetujui', 'Jika data sesuai, status klaim disetujui.'],
+      ['5', 'Ambil Barang', 'Ambil barang di Pos Lost & Found dengan identitas.'],
+    ];
+    ?>
+    <ol class="clf-stepper clf-stepper-navy clf-stepper-wrap-sm">
+      <?php foreach ($steps as $st): ?>
+        <li class="clf-step is-done">
+          <div class="clf-step-circle"><?= e($st[0]) ?></div>
+          <div class="clf-step-label"><?= e($st[1]) ?></div>
+          <div class="clf-step-desc"><?= e($st[2]) ?></div>
+        </li>
       <?php endforeach; ?>
-    </div>
+    </ol>
   </div>
 
   <!-- Banner CTA Menemukan Barang -->

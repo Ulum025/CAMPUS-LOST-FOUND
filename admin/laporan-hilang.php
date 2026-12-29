@@ -20,6 +20,74 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'], $_POST['rep
             setFlash('success', "Laporan kehilangan {$rep['public_code']} berhasil dihapus.");
             redirect('admin/laporan-hilang.php');
         }
+        if ($action === 'update') {
+            $itemName = trim($_POST['item_name'] ?? '');
+            $catId = (int) ($_POST['category_id'] ?? 0);
+            $loc = trim($_POST['location'] ?? '');
+            $reportDateRaw = trim($_POST['report_date'] ?? '');
+            $desc = trim($_POST['description'] ?? '');
+            $privateDetails = trim($_POST['private_details'] ?? '');
+
+            $errs = [];
+            if ($itemName === '') $errs[] = 'Nama barang wajib diisi.';
+            if ($catId <= 0) $errs[] = 'Kategori wajib dipilih.';
+            if ($loc === '') $errs[] = 'Lokasi wajib diisi.';
+            if ($reportDateRaw === '' || strtotime($reportDateRaw) === false) $errs[] = 'Tanggal kejadian wajib diisi dengan format valid.';
+            if ($desc === '') $errs[] = 'Deskripsi barang wajib diisi.';
+            if ($privateDetails === '') $errs[] = 'Ciri khusus (privat) wajib diisi.';
+
+            $hasExistingPhotoStmt = $pdo->prepare('SELECT photo_id FROM report_photos WHERE report_id = ? ORDER BY FIELD(angle, "front", "back", "side", "detail"), photo_id ASC LIMIT 1');
+            $hasExistingPhotoStmt->execute([$rid]);
+            $existingPhotoId = $hasExistingPhotoStmt->fetchColumn();
+
+            $fileErr = $_FILES['item_photo']['error'] ?? UPLOAD_ERR_NO_FILE;
+            $hasNewUpload = !empty($_FILES['item_photo']['name']) && $fileErr !== UPLOAD_ERR_NO_FILE;
+            if (!$existingPhotoId && !$hasNewUpload) {
+                $errs[] = 'Foto barang wajib diunggah (JPG/PNG/WEBP maks. 5 MB).';
+            } elseif ($hasNewUpload) {
+                $ext = strtolower(pathinfo($_FILES['item_photo']['name'], PATHINFO_EXTENSION));
+                $fSize = (int) ($_FILES['item_photo']['size'] ?? 0);
+                if ($fileErr !== UPLOAD_ERR_OK) {
+                    $errs[] = 'Foto barang gagal diunggah. Pastikan ukuran file sesuai batas server (maks. 5 MB).';
+                } elseif (!in_array($ext, ['jpg', 'jpeg', 'png', 'webp'], true)) {
+                    $errs[] = 'Format foto barang wajib JPG, JPEG, PNG, atau WEBP.';
+                } elseif ($fSize <= 0 || $fSize > 5 * 1024 * 1024) {
+                    $errs[] = 'Ukuran foto barang maksimal 5 MB.';
+                }
+            }
+
+            if (!empty($errs)) {
+                setFlash('danger', 'Gagal memperbarui laporan ' . $rep['public_code'] . ': ' . implode(' ', $errs));
+                redirect('admin/laporan-hilang.php');
+            }
+
+            $uploadedPath = null;
+            if ($hasNewUpload) {
+                $uploadedPath = handlePhotoUpload($_FILES['item_photo'], 'reports');
+                if (!$uploadedPath) {
+                    setFlash('danger', 'Foto barang gagal disimpan di server. Perubahan dibatalkan.');
+                    redirect('admin/laporan-hilang.php');
+                }
+            }
+
+            $reportDate = date('Y-m-d H:i:s', strtotime($reportDateRaw));
+            $pdo->prepare("UPDATE reports SET item_name = ?, category_id = ?, location = ?, report_date = ?, description = ?, private_details = ? WHERE report_id = ? AND report_type = 'lost'")
+                ->execute([$itemName, $catId, $loc, $reportDate, $desc, $privateDetails, $rid]);
+
+            if ($uploadedPath) {
+                if ($existingPhotoId) {
+                    $pdo->prepare('UPDATE report_photos SET photo_url = ?, uploaded_by_admin = ? WHERE photo_id = ?')
+                        ->execute([$uploadedPath, $admin['admin_id'], $existingPhotoId]);
+                } else {
+                    $pdo->prepare("INSERT INTO report_photos (report_id, photo_url, uploaded_by_admin, angle) VALUES (?, ?, ?, 'front')")
+                        ->execute([$rid, $uploadedPath, $admin['admin_id']]);
+                }
+            }
+
+            logAdminActivity($pdo, (int) $admin['admin_id'], 'UPDATE_LOST_REPORT', "Memperbarui laporan kehilangan {$rep['public_code']} ($itemName).", 'report', $rid);
+            setFlash('success', "Laporan kehilangan {$rep['public_code']} berhasil diperbarui.");
+            redirect('admin/laporan-hilang.php');
+        }
         if (!in_array($rep['status'], ['pending', 'verified'], true)) {
             setFlash('warning', "Laporan {$rep['public_code']} sudah diproses sebelumnya dan tidak dapat diubah ulang.");
             redirect('admin/laporan-hilang.php');
@@ -72,6 +140,7 @@ $stmt->execute($params);
 $reports = $stmt->fetchAll();
 
 // Ambil foto barang (jika tersedia di report_photos) untuk ditampilkan di modal detail
+$categories = $pdo->query('SELECT * FROM categories ORDER BY category_name ASC')->fetchAll();
 $photosByReport = [];
 $photoRows = $pdo->query("SELECT report_id, photo_url, angle FROM report_photos ORDER BY FIELD(angle, 'front', 'back', 'side', 'detail'), photo_id ASC")->fetchAll();
 foreach ($photoRows as $pr) {
@@ -234,15 +303,94 @@ require __DIR__ . '/../includes/topbar_admin.php';
             <?php endif; ?>
           </div>
           <div class="modal-footer border-0 pt-0 justify-content-between">
-            <button type="submit" name="action" value="delete" class="btn btn-campus-danger btn-sm" onclick="return confirm('Hapus laporan kehilangan ini secara permanen?');">
-              <i class="bi bi-trash me-1"></i> Hapus
-            </button>
+            <div class="d-flex gap-2">
+              <button type="submit" name="action" value="delete" class="btn btn-campus-danger btn-sm" onclick="return confirm('Hapus laporan kehilangan ini secara permanen?');">
+                <i class="bi bi-trash me-1"></i> Hapus
+              </button>
+              <button type="button" class="btn btn-campus-mist btn-sm" data-open-edit-lost data-target="#lostEditModal<?= (int) $r['report_id'] ?>" data-parent="#lostDetailModal<?= (int) $r['report_id'] ?>">
+                <i class="bi bi-pencil-square me-1"></i> Edit
+              </button>
+            </div>
             <?php if (in_array($r['status'], ['pending', 'verified'], true)): ?>
               <div class="d-flex gap-2">
                 <button type="button" class="btn btn-campus-danger btn-sm" data-open-reject-lost data-report-id="<?= (int) $r['report_id'] ?>" data-label="<?= e($r['public_code'] . ' · ' . $r['item_name']) ?>" data-parent="#lostDetailModal<?= (int) $r['report_id'] ?>">Tolak</button>
                 <button type="submit" name="action" value="approve" class="btn btn-campus-primary btn-sm">Setujui &amp; Publikasikan</button>
               </div>
             <?php endif; ?>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Edit Laporan Kehilangan (di luar tabel) -->
+  <?php $editPhotos = $photosByReport[(int) $r['report_id']] ?? []; $hasLostPhoto = !empty($editPhotos); ?>
+  <div class="modal fade" id="lostEditModal<?= (int) $r['report_id'] ?>" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content border-0 rounded-4 overflow-hidden shadow">
+        <div class="modal-accent-bar mt-2"></div>
+        <div class="modal-header border-0 pb-0">
+          <div>
+            <div class="small fw-bold text-uppercase text-muted" style="font-size: 11px;">EDIT LAPORAN &middot; <?= e($r['public_code']) ?></div>
+            <h5 class="font-serif-display modal-title" style="color: var(--warna-ink);"><?= e($r['item_name']) ?></h5>
+          </div>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
+        </div>
+        <form method="post" enctype="multipart/form-data">
+          <?= csrfField() ?>
+          <input type="hidden" name="action" value="update">
+          <input type="hidden" name="report_id" value="<?= (int) $r['report_id'] ?>">
+          <div class="modal-body small">
+            <div class="mb-2">
+              <label class="form-label fw-semibold">Nama barang *</label>
+              <input type="text" name="item_name" class="form-control form-control-sm" value="<?= e($r['item_name']) ?>" required>
+            </div>
+            <div class="row g-2 mb-2">
+              <div class="col-6">
+                <label class="form-label fw-semibold">Kategori *</label>
+                <select name="category_id" class="form-select form-select-sm" required>
+                  <option value="">Pilih kategori</option>
+                  <?php foreach ($categories as $cat): ?>
+                    <option value="<?= (int) $cat['category_id'] ?>" <?= (int) $r['category_id'] === (int) $cat['category_id'] ? 'selected' : '' ?>><?= e($cat['category_name']) ?></option>
+                  <?php endforeach; ?>
+                </select>
+              </div>
+              <div class="col-6">
+                <label class="form-label fw-semibold">Tanggal kejadian *</label>
+                <input type="datetime-local" name="report_date" class="form-control form-control-sm" value="<?= e(date('Y-m-d\TH:i', strtotime($r['report_date']))) ?>" required>
+              </div>
+            </div>
+            <div class="mb-2">
+              <label class="form-label fw-semibold">Lokasi *</label>
+              <input type="text" name="location" class="form-control form-control-sm" value="<?= e($r['location']) ?>" required>
+            </div>
+            <div class="mb-2">
+              <label class="form-label fw-semibold">Deskripsi barang *</label>
+              <textarea name="description" rows="2" class="form-control form-control-sm" required><?= e($r['description']) ?></textarea>
+            </div>
+            <div class="mb-2">
+              <label class="form-label fw-semibold">Ciri khusus (privat) *</label>
+              <textarea name="private_details" rows="2" class="form-control form-control-sm" required><?= e($r['private_details'] ?? '') ?></textarea>
+            </div>
+            <div>
+              <label class="form-label fw-semibold">
+                <?= $hasLostPhoto ? 'Ganti foto barang (opsional, sudah ada foto)' : 'Foto barang * (wajib diunggah)' ?>
+              </label>
+              <input type="file" name="item_photo" id="editLostPhoto<?= (int) $r['report_id'] ?>" class="form-control form-control-sm mb-2" accept=".jpg,.jpeg,.png,.webp" <?= $hasLostPhoto ? '' : 'required' ?>>
+              <div class="upload-dropzone text-center p-2 d-flex align-items-center justify-content-center" style="height: 110px;" role="button" tabindex="0" data-dropzone="editLostPhoto<?= (int) $r['report_id'] ?>">
+                <?php if ($hasLostPhoto): ?>
+                  <img data-dropzone-img src="<?= e(url($editPhotos[0]['photo_url'])) ?>" alt="Foto barang" class="img-fluid rounded-2" style="max-height: 92px; object-fit: contain;">
+                  <span data-dropzone-placeholder class="text-muted d-none"><i class="bi bi-image fs-5 d-block"></i>Klik / tarik foto</span>
+                <?php else: ?>
+                  <img data-dropzone-img src="" alt="Preview foto barang" class="img-fluid rounded-2 d-none" style="max-height: 92px; object-fit: contain;">
+                  <span data-dropzone-placeholder class="text-muted"><i class="bi bi-cloud-arrow-up fs-4 d-block mb-1 text-primary"></i>Klik / tarik foto barang (JPG/PNG/WEBP, maks. 5 MB)</span>
+                <?php endif; ?>
+              </div>
+            </div>
+          </div>
+          <div class="modal-footer border-0 pt-0">
+            <button type="button" class="btn btn-campus-secondary btn-sm" data-bs-dismiss="modal">Batal</button>
+            <button type="submit" class="btn btn-campus-primary btn-sm">Simpan Perubahan</button>
           </div>
         </form>
       </div>
@@ -289,6 +437,21 @@ document.addEventListener('DOMContentLoaded', function () {
   var rejId = document.getElementById('rejectLostReportId');
   var rejLabel = document.getElementById('rejectLostLabel');
   var rejReason = document.getElementById('rejectLostReason');
+
+  document.querySelectorAll('[data-open-edit-lost]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var parentEl = document.querySelector(btn.getAttribute('data-parent'));
+      var editEl = document.querySelector(btn.getAttribute('data-target'));
+      if (!editEl) return;
+      var showEdit = function () { bootstrap.Modal.getOrCreateInstance(editEl).show(); };
+      if (parentEl && parentEl.classList.contains('show')) {
+        parentEl.addEventListener('hidden.bs.modal', showEdit, { once: true });
+        bootstrap.Modal.getOrCreateInstance(parentEl).hide();
+      } else {
+        showEdit();
+      }
+    });
+  });
 
   document.querySelectorAll('[data-open-reject-lost]').forEach(function (btn) {
     btn.addEventListener('click', function () {

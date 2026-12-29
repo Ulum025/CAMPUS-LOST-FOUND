@@ -8,42 +8,71 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $act = $_POST['crud_action'] ?? '';
     if ($act === 'create') {
         $itemName = trim($_POST['item_name'] ?? '');
-        $catId = (int) ($_POST['category_id'] ?? 1);
+        $catId = (int) ($_POST['category_id'] ?? 0);
         $campus = trim($_POST['campus'] ?? '');
         $building = trim($_POST['building'] ?? '');
         $locationDetail = trim($_POST['location_detail'] ?? '');
         $loc = $campus !== '' ? buildLocationString($campus, $building, $locationDetail) : trim($_POST['location'] ?? '');
-        $storage = trim($_POST['storage_location'] ?? 'Pos Induk');
+        $storage = trim($_POST['storage_location'] ?? '');
         $desc = trim($_POST['description'] ?? '');
-        $code = generatePublicCode($pdo, 'found');
 
-        $pdo->prepare("INSERT INTO reports (admin_id, category_id, report_type, item_name, description, location, report_date, status, public_code, storage_location) VALUES (?, ?, 'found', ?, ?, ?, NOW(), 'published', ?, ?)")
-            ->execute([$admin['admin_id'], $catId, $itemName, $desc, $loc, $code, $storage]);
-        $rid = (int) $pdo->lastInsertId();
+        $errs = [];
+        if ($itemName === '') $errs[] = 'Nama barang wajib diisi.';
+        if ($catId <= 0) $errs[] = 'Kategori wajib dipilih.';
+        if ($campus === '' || $building === '' || $locationDetail === '') $errs[] = 'Kampus, gedung, dan detail lokasi wajib diisi.';
+        if ($storage === '') $errs[] = 'Lokasi penyimpanan wajib diisi.';
+        if ($desc === '') $errs[] = 'Deskripsi wajib diisi.';
 
-        $photoUrl = 'assets/images/imgFotoDompetHitam.png';
-        $uploadWarn = '';
-        if (!empty($_FILES['item_photo']['name']) && ($_FILES['item_photo']['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE) {
+        $fileErr = $_FILES['item_photo']['error'] ?? UPLOAD_ERR_NO_FILE;
+        if (empty($_FILES['item_photo']['name']) || $fileErr === UPLOAD_ERR_NO_FILE) {
+            $errs[] = 'Foto barang wajib diunggah (JPG/PNG/WEBP maks. 5 MB).';
+        } elseif ($fileErr !== UPLOAD_ERR_OK) {
+            $errs[] = 'Foto barang gagal diunggah (maks. 5 MB).';
+        } else {
             $ext = strtolower(pathinfo($_FILES['item_photo']['name'], PATHINFO_EXTENSION));
-            if (($_FILES['item_photo']['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_OK && in_array($ext, ['jpg', 'jpeg', 'png', 'webp'], true) && ((int) $_FILES['item_photo']['size']) <= 5 * 1024 * 1024) {
-                $uploaded = handlePhotoUpload($_FILES['item_photo'], 'reports');
-                if ($uploaded) {
-                    $photoUrl = $uploaded;
-                } else {
-                    $uploadWarn = ' Foto gagal disimpan, memakai gambar default.';
-                }
-            } else {
-                $uploadWarn = ' Format/ukuran foto tidak valid (gunakan JPG/PNG/WEBP maks. 5 MB).';
+            $fSize = (int) ($_FILES['item_photo']['size'] ?? 0);
+            if (!in_array($ext, ['jpg', 'jpeg', 'png', 'webp'], true)) {
+                $errs[] = 'Format foto barang wajib JPG, JPEG, PNG, atau WEBP.';
+            } elseif ($fSize <= 0 || $fSize > 5 * 1024 * 1024) {
+                $errs[] = 'Ukuran foto barang maksimal 5 MB.';
             }
         }
-        $pdo->prepare("INSERT INTO report_photos (report_id, photo_url, uploaded_by_admin, angle) VALUES (?, ?, ?, 'front')")
-            ->execute([$rid, $photoUrl, $admin['admin_id']]);
-        logAdminActivity($pdo, (int) $admin['admin_id'], 'CREATE_INVENTORY', "Menambah barang inventaris $code ($itemName).", 'report', $rid);
-        setFlash($uploadWarn !== '' ? 'warning' : 'success', "Barang inventaris $code ($itemName) berhasil ditambahkan.$uploadWarn");
+
+        if (!empty($errs)) {
+            setFlash('danger', 'Gagal menambah barang inventaris: ' . implode(' ', $errs));
+            redirect('admin/inventaris.php');
+        }
+
+        $photoUrl = handlePhotoUpload($_FILES['item_photo'], 'reports');
+        if (!$photoUrl) {
+            setFlash('danger', 'Foto barang gagal disimpan di server. Penambahan dibatalkan.');
+            redirect('admin/inventaris.php');
+        }
+
+        $code = generatePublicCode($pdo, 'found');
+        try {
+            $pdo->beginTransaction();
+            $pdo->prepare("INSERT INTO reports (admin_id, category_id, report_type, item_name, description, location, report_date, status, public_code, storage_location) VALUES (?, ?, 'found', ?, ?, ?, NOW(), 'published', ?, ?)")
+                ->execute([$admin['admin_id'], $catId, $itemName, $desc, $loc, $code, $storage]);
+            $rid = (int) $pdo->lastInsertId();
+            $pdo->prepare("INSERT INTO report_photos (report_id, photo_url, uploaded_by_admin, angle) VALUES (?, ?, ?, 'front')")
+                ->execute([$rid, $photoUrl, $admin['admin_id']]);
+            $pdo->commit();
+
+            logAdminActivity($pdo, (int) $admin['admin_id'], 'CREATE_INVENTORY', "Menambah barang inventaris $code ($itemName).", 'report', $rid);
+            setFlash('success', "Barang inventaris $code ($itemName) berhasil ditambahkan.");
+        } catch (Throwable $e) {
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+            @unlink(__DIR__ . '/../' . $photoUrl);
+            error_log('[Create Inventory Error] ' . $e->getMessage());
+            setFlash('danger', 'Gagal menyimpan barang inventaris ke database.');
+        }
     } elseif ($act === 'update') {
         $rid = (int) ($_POST['report_id'] ?? 0);
         $itemName = trim($_POST['item_name'] ?? '');
-        $catId = (int) ($_POST['category_id'] ?? 1);
+        $catId = (int) ($_POST['category_id'] ?? 0);
         $loc = trim($_POST['location'] ?? '');
         $storage = trim($_POST['storage_location'] ?? '');
         $status = $_POST['status'] ?? 'published';
@@ -72,34 +101,61 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $status = $existing['status'];
         }
 
+        $errs = [];
+        if ($itemName === '') $errs[] = 'Nama barang wajib diisi.';
+        if ($catId <= 0) $errs[] = 'Kategori wajib dipilih.';
+        if ($loc === '') $errs[] = 'Lokasi wajib diisi.';
+        if ($storage === '') $errs[] = 'Lokasi penyimpanan wajib diisi.';
+        if ($desc === '') $errs[] = 'Deskripsi wajib diisi.';
+
+        $existStmt = $pdo->prepare("SELECT photo_id FROM report_photos WHERE report_id = ? ORDER BY FIELD(angle, 'front', 'back', 'side', 'detail'), photo_id ASC LIMIT 1");
+        $existStmt->execute([$rid]);
+        $pid = $existStmt->fetchColumn();
+
+        $fileErr = $_FILES['item_photo']['error'] ?? UPLOAD_ERR_NO_FILE;
+        $hasNewUpload = !empty($_FILES['item_photo']['name']) && $fileErr !== UPLOAD_ERR_NO_FILE;
+        if (!$pid && !$hasNewUpload) {
+            $errs[] = 'Foto barang wajib diunggah (JPG/PNG/WEBP maks. 5 MB).';
+        } elseif ($hasNewUpload) {
+            $ext = strtolower(pathinfo($_FILES['item_photo']['name'], PATHINFO_EXTENSION));
+            $fSize = (int) ($_FILES['item_photo']['size'] ?? 0);
+            if ($fileErr !== UPLOAD_ERR_OK) {
+                $errs[] = 'Foto baru gagal diunggah (maks. 5 MB).';
+            } elseif (!in_array($ext, ['jpg', 'jpeg', 'png', 'webp'], true)) {
+                $errs[] = 'Format foto baru wajib JPG, JPEG, PNG, atau WEBP.';
+            } elseif ($fSize <= 0 || $fSize > 5 * 1024 * 1024) {
+                $errs[] = 'Ukuran foto baru maksimal 5 MB.';
+            }
+        }
+
+        if (!empty($errs)) {
+            setFlash('danger', "Gagal memperbarui barang #$rid: " . implode(' ', $errs));
+            redirect('admin/inventaris.php');
+        }
+
+        $uploaded = null;
+        if ($hasNewUpload) {
+            $uploaded = handlePhotoUpload($_FILES['item_photo'], 'reports');
+            if (!$uploaded) {
+                setFlash('danger', 'Foto baru gagal disimpan di server. Perubahan dibatalkan.');
+                redirect('admin/inventaris.php');
+            }
+        }
+
         $pdo->prepare("UPDATE reports SET item_name = ?, category_id = ?, location = ?, storage_location = ?, status = ?, description = ? WHERE report_id = ? AND report_type = 'found'")
             ->execute([$itemName, $catId, $loc, $storage, $status, $desc, $rid]);
 
-        $uploadWarn = '';
-        if (!empty($_FILES['item_photo']['name']) && ($_FILES['item_photo']['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE) {
-            $ext = strtolower(pathinfo($_FILES['item_photo']['name'], PATHINFO_EXTENSION));
-            if (($_FILES['item_photo']['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_OK && in_array($ext, ['jpg', 'jpeg', 'png', 'webp'], true) && ((int) $_FILES['item_photo']['size']) <= 5 * 1024 * 1024) {
-                $uploaded = handlePhotoUpload($_FILES['item_photo'], 'reports');
-                if ($uploaded) {
-                    $existStmt = $pdo->prepare("SELECT photo_id FROM report_photos WHERE report_id = ? ORDER BY FIELD(angle, 'front', 'back', 'side', 'detail'), photo_id ASC LIMIT 1");
-                    $existStmt->execute([$rid]);
-                    $pid = $existStmt->fetchColumn();
-                    if ($pid) {
-                        $pdo->prepare('UPDATE report_photos SET photo_url = ?, uploaded_by_admin = ? WHERE photo_id = ?')
-                            ->execute([$uploaded, $admin['admin_id'], $pid]);
-                    } else {
-                        $pdo->prepare("INSERT INTO report_photos (report_id, photo_url, uploaded_by_admin, angle) VALUES (?, ?, ?, 'front')")
-                            ->execute([$rid, $uploaded, $admin['admin_id']]);
-                    }
-                } else {
-                    $uploadWarn = ' Foto baru gagal disimpan di server.';
-                }
+        if ($uploaded) {
+            if ($pid) {
+                $pdo->prepare('UPDATE report_photos SET photo_url = ?, uploaded_by_admin = ? WHERE photo_id = ?')
+                    ->execute([$uploaded, $admin['admin_id'], $pid]);
             } else {
-                $uploadWarn = ' Format/ukuran foto baru tidak valid (JPG/PNG/WEBP maks. 5 MB).';
+                $pdo->prepare("INSERT INTO report_photos (report_id, photo_url, uploaded_by_admin, angle) VALUES (?, ?, ?, 'front')")
+                    ->execute([$rid, $uploaded, $admin['admin_id']]);
             }
         }
         logAdminActivity($pdo, (int) $admin['admin_id'], 'UPDATE_INVENTORY', "Memperbarui data barang #$rid ($itemName, status=$status).", 'report', $rid);
-        setFlash($uploadWarn !== '' ? 'warning' : 'success', "Data barang #$rid berhasil diperbarui.$uploadWarn");
+        setFlash('success', "Data barang #$rid berhasil diperbarui.");
     } elseif ($act === 'delete') {
         $rid = (int) ($_POST['report_id'] ?? 0);
         if ($rid > 0) {
@@ -312,21 +368,21 @@ require __DIR__ . '/../includes/topbar_admin.php';
             </div>
             <div class="row g-2 mb-2">
               <div class="col-6">
-                <label class="form-label small fw-semibold">Lokasi</label>
+                <label class="form-label small fw-semibold">Lokasi *</label>
                 <input type="text" name="location" class="form-control" value="<?= e($it['location']) ?>" required>
               </div>
               <div class="col-6">
-                <label class="form-label small fw-semibold">Penyimpanan</label>
-                <input type="text" name="storage_location" class="form-control" value="<?= e($it['storage_location']) ?>">
+                <label class="form-label small fw-semibold">Penyimpanan *</label>
+                <input type="text" name="storage_location" class="form-control" value="<?= e($it['storage_location']) ?>" required>
               </div>
             </div>
             <div class="mb-2">
-              <label class="form-label small fw-semibold">Deskripsi</label>
-              <textarea name="description" rows="2" class="form-control"><?= e($it['description']) ?></textarea>
+              <label class="form-label small fw-semibold">Deskripsi *</label>
+              <textarea name="description" rows="2" class="form-control" required><?= e($it['description']) ?></textarea>
             </div>
             <div>
-              <label class="form-label small fw-semibold">Ganti foto barang (opsional)</label>
-              <input type="file" name="item_photo" id="editInvPhoto<?= (int) $it['report_id'] ?>" class="form-control form-control-sm mb-2" accept=".jpg,.jpeg,.png,.webp">
+              <label class="form-label small fw-semibold"><?= !empty($it['thumb_url']) ? 'Ganti foto barang (opsional, sudah ada foto)' : 'Foto barang * (wajib)' ?></label>
+              <input type="file" name="item_photo" id="editInvPhoto<?= (int) $it['report_id'] ?>" class="form-control form-control-sm mb-2" accept=".jpg,.jpeg,.png,.webp" <?= !empty($it['thumb_url']) ? '' : 'required' ?>>
               <div class="upload-dropzone text-center p-2 d-flex align-items-center justify-content-center" style="height: 100px;" role="button" tabindex="0" data-dropzone="editInvPhoto<?= (int) $it['report_id'] ?>">
                 <img data-dropzone-img src="<?= e(url($it['thumb_url'] ?: 'assets/images/imgFotoDompetHitam.png')) ?>" alt="" class="img-fluid rounded-2" style="max-height: 84px; object-fit: contain;">
                 <span data-dropzone-placeholder class="small text-muted d-none"><i class="bi bi-image fs-5 d-block"></i>Klik / tarik foto</span>
@@ -382,7 +438,8 @@ require __DIR__ . '/../includes/topbar_admin.php';
           </div>
           <div class="mb-2">
             <label class="form-label small fw-semibold">Kategori *</label>
-            <select name="category_id" class="form-select">
+            <select name="category_id" class="form-select" required>
+              <option value="">Pilih kategori</option>
               <?php foreach ($categories as $cat): ?>
                 <option value="<?= (int) $cat['category_id'] ?>"><?= e($cat['category_name']) ?></option>
               <?php endforeach; ?>
@@ -399,16 +456,16 @@ require __DIR__ . '/../includes/topbar_admin.php';
             ?>
           </div>
           <div class="mb-2">
-            <label class="form-label small fw-semibold">Lokasi penyimpanan</label>
-            <input type="text" name="storage_location" class="form-control form-control-sm" value="Pos Induk">
+            <label class="form-label small fw-semibold">Lokasi penyimpanan *</label>
+            <input type="text" name="storage_location" class="form-control form-control-sm" value="Pos Induk" required>
           </div>
           <div class="mb-2">
             <label class="form-label small fw-semibold">Deskripsi *</label>
             <textarea name="description" rows="2" class="form-control" required></textarea>
           </div>
           <div>
-            <label class="form-label small fw-semibold">Foto barang (opsional)</label>
-            <input type="file" name="item_photo" id="addInvPhoto" class="form-control form-control-sm mb-2" accept=".jpg,.jpeg,.png,.webp">
+            <label class="form-label small fw-semibold">Foto barang * (wajib)</label>
+            <input type="file" name="item_photo" id="addInvPhoto" class="form-control form-control-sm mb-2" accept=".jpg,.jpeg,.png,.webp" required>
             <div class="upload-dropzone text-center p-2 d-flex align-items-center justify-content-center" style="height: 100px;" role="button" tabindex="0" data-dropzone="addInvPhoto">
               <img data-dropzone-img src="" alt="Preview foto barang" class="img-fluid rounded-2 d-none" style="max-height: 84px; object-fit: contain;">
               <span data-dropzone-placeholder class="small text-muted"><i class="bi bi-image fs-4 d-block mb-1"></i>Klik / tarik foto barang</span>
