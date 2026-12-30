@@ -8,7 +8,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update_schedule'], $_
     verifyCsrfOrFail();
     $cid = (int) $_POST['claim_id'];
     $newPickupAtRaw = trim($_POST['pickup_at'] ?? '');
-    $newPickupLoc = trim($_POST['pickup_location'] ?? '');
+    $newPickupLoc = 'Pos Induk Kampus 1';
     $scheduleNote = trim($_POST['schedule_note'] ?? '');
 
     $clStmt = $pdo->prepare("
@@ -25,8 +25,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update_schedule'], $_
         setFlash('danger', 'Data klaim tidak ditemukan.');
     } elseif ($cl['claim_status'] !== 'approved') {
         setFlash('warning', 'Jadwal hanya dapat diubah untuk klaim yang sedang menunggu pengambilan.');
-    } elseif ($newPickupAtRaw === '' || $newPickupLoc === '') {
-        setFlash('danger', 'Tanggal/jam dan lokasi pengambilan wajib diisi.');
+    } elseif ($newPickupAtRaw === '') {
+        setFlash('danger', 'Tanggal dan jam pengambilan wajib diisi.');
     } else {
         $newDt = date('Y-m-d H:i:s', strtotime($newPickupAtRaw));
         $pdo->prepare('UPDATE claims SET pickup_at = ?, pickup_location = ? WHERE claim_id = ?')
@@ -416,7 +416,7 @@ require __DIR__ . '/../includes/topbar_admin.php';
             </div>
             <div class="mb-2">
               <label class="form-label fw-semibold">Lokasi pengambilan *</label>
-              <input type="text" name="pickup_location" class="form-control form-control-sm" value="<?= e($ret['pickup_location'] ?: ($ret['storage_location'] ?: 'Pos Induk Lost & Found (Gedung Rektorat)')) ?>" required>
+              <input type="text" name="pickup_location" class="form-control form-control-sm bg-light" value="Pos Induk Kampus 1" readonly required>
             </div>
             <div>
               <label class="form-label fw-semibold">Catatan perubahan jadwal (opsional)</label>

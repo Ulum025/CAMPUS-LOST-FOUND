@@ -111,7 +111,7 @@ require __DIR__ . '/includes/header_student.php';
           <div class="col-sm-6">
             <div class="p-3 rounded-3 bg-light border h-100">
               <div class="small text-muted">Lokasi penyimpanan</div>
-              <div class="fw-semibold" style="color: var(--warna-ink);"><?= e($item['storage_location'] ?: 'Pos Induk Lost & Found') ?></div>
+              <div class="fw-semibold" style="color: var(--warna-ink);"><?= e($item['storage_location'] ?: 'Pos Induk Kampus 1') ?></div>
             </div>
           </div>
         </div>

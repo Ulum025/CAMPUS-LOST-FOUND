@@ -158,7 +158,7 @@ require __DIR__ . '/includes/header_student.php';
                 <td>
                   <?php if ($cl['pickup_at'] && $cl['claim_status'] !== 'rejected'): ?>
                     <div class="small fw-semibold"><?= e(formatTanggal($cl['pickup_at'])) ?>, <?= e(date('H:i', strtotime($cl['pickup_at']))) ?> WIB</div>
-                    <div class="small text-muted"><?= e($cl['pickup_location'] ?? 'Pos Induk') ?></div>
+                    <div class="small text-muted"><?= e($cl['pickup_location'] ?? 'Pos Induk Kampus 1') ?></div>
                   <?php elseif ($cl['claim_status'] === 'rejected'): ?>
                     <span class="small text-muted">-</span>
                   <?php else: ?>
@@ -292,7 +292,7 @@ require __DIR__ . '/includes/header_student.php';
           $events[] = [
               'time' => $cl['pickup_at'],
               'title' => 'Jadwal pengambilan di pos',
-              'desc' => 'Lokasi: ' . ($cl['pickup_location'] ?: 'Pos Induk Lost & Found (Gedung Rektorat)'),
+              'desc' => 'Lokasi: ' . ($cl['pickup_location'] ?: 'Pos Induk Kampus 1'),
               'bg' => '#2F3185',
               'icon' => 'bi-calendar-event',
           ];

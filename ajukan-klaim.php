@@ -48,7 +48,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $brand = trim($_POST['brand'] ?? '');
     $color = trim($_POST['color'] ?? '');
     $serial = trim($_POST['serial_number'] ?? '');
-    $proofNote = trim($_POST['proof_note'] ?? '');
 
     if ($brand === '') {
         $errors[] = 'Merek (Brand) wajib diisi.';
@@ -58,9 +57,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
     if ($desc === '') {
         $errors[] = 'Penjelasan ciri khusus kepemilikan wajib diisi.';
-    }
-    if ($proofNote === '') {
-        $errors[] = 'Catatan bukti pendukung wajib diisi.';
     }
 
     $uploadedFile = null;
@@ -96,7 +92,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 'file' => $origName,
                 'path' => $uploadedFile,
                 'size' => $sizeLabel,
-                'note' => $proofNote,
             ], JSON_UNESCAPED_UNICODE);
 
             $pdo->beginTransaction();
@@ -223,10 +218,6 @@ require __DIR__ . '/includes/header_student.php';
                   <i class="bi bi-paperclip me-1"></i>Bukti pendukung kepemilikan barang (nota pembelian, foto barang, atau KTM) &middot; JPG, PNG, WEBP, PDF maks. 5 MB.
                 </div>
               </div>
-              <div class="col-12">
-                <label class="form-label small fw-semibold" for="claimProofNote">Catatan bukti pendukung <span class="text-danger">*</span></label>
-                <input type="text" name="proof_note" id="claimProofNote" class="form-control" placeholder="Contoh: Nota pembelian / foto lama barang" value="<?= e($_POST['proof_note'] ?? '') ?>" required>
-              </div>
             </div>
 
             <div class="d-flex justify-content-end gap-2 mt-4 pt-3 border-top">
@@ -303,7 +294,6 @@ require __DIR__ . '/includes/header_student.php';
         var brand = document.getElementById('claimBrand');
         var color = document.getElementById('claimColor');
         var desc = document.getElementById('claimDesc');
-        var note = document.getElementById('claimProofNote');
 
         if (!brand.value.trim()) {
           missing.push('Merek (Brand) wajib diisi.');
@@ -334,11 +324,6 @@ require __DIR__ . '/includes/header_student.php';
             proofBox.style.background = '#fff5f5';
           }
         }
-        if (!note.value.trim()) {
-          missing.push('Catatan bukti pendukung wajib diisi.');
-          note.classList.add('is-invalid');
-        }
-
         if (missing.length > 0) {
           e.preventDefault();
           showErrorPopup(missing);

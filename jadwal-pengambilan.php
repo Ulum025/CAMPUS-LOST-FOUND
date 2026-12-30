@@ -75,7 +75,7 @@ require __DIR__ . '/includes/header_student.php';
                 </div>
                 <div class="d-flex align-items-start gap-2">
                   <i class="bi bi-geo-alt text-primary mt-1"></i>
-                  <div><strong style="color: var(--warna-ink);">Lokasi:</strong> <?= e($s['pickup_location'] ?: ($s['storage_location'] ?: 'Pos Induk Lost & Found')) ?></div>
+                  <div><strong style="color: var(--warna-ink);">Lokasi:</strong> <?= e($s['pickup_location'] ?: ($s['storage_location'] ?: 'Pos Induk Kampus 1')) ?></div>
                 </div>
               </div>
               <?php if ($s['returned_at'] || !empty($s['handover_date'])): ?>

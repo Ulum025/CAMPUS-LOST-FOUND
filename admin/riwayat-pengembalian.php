@@ -230,7 +230,7 @@ require __DIR__ . '/../includes/topbar_admin.php';
               <div class="p-2 px-3 rounded-3 bg-light border">
                 <div class="text-muted">Waktu &amp; Lokasi Serah Terima</div>
                 <div class="fw-semibold"><?= e(date('d M Y, H:i', strtotime($rec['handover_date']))) ?> WIB</div>
-                <div class="text-muted"><?= e($rec['pickup_location'] ?: ($rec['storage_location'] ?: 'Pos Lost & Found')) ?></div>
+                <div class="text-muted"><?= e($rec['pickup_location'] ?: ($rec['storage_location'] ?: 'Pos Induk Kampus 1')) ?></div>
               </div>
               <div class="p-2 px-3 rounded-3 bg-light border">
                 <div class="text-muted">Admin Bertugas</div>

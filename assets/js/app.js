@@ -567,4 +567,13 @@ document.addEventListener('DOMContentLoaded', () => {
       applyLbTransform();
     }
   });
+
+  // Sinkronkan tombol pill sudut (Depan/Belakang/Samping) saat slider foto digeser
+  document.addEventListener('slid.bs.carousel', (e) => {
+    const carousel = e.target;
+    if (!carousel || !carousel.classList.contains('clf-photo-carousel')) return;
+    carousel.querySelectorAll('.clf-carousel-pill').forEach((pill, idx) => {
+      pill.classList.toggle('active', idx === e.to);
+    });
+  });
 });

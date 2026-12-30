@@ -30,7 +30,7 @@
         <ul class="list-unstyled small text-muted d-flex flex-column gap-2">
           <li><i class="bi bi-envelope-fill me-2 text-primary"></i>lostfound@ums.ac.id</li>
           <li><i class="bi bi-telephone-fill me-2 text-primary"></i>+62 812-3456-7890</li>
-          <li><i class="bi bi-geo-alt-fill me-2 text-primary"></i>Pos Lost &amp; Found (Gedung Rektorat)</li>
+          <li><i class="bi bi-geo-alt-fill me-2 text-primary"></i>Pos Induk Kampus 1</li>
         </ul>
       </div>
 

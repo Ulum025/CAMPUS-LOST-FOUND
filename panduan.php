@@ -33,7 +33,7 @@ require __DIR__ . '/includes/header_student.php';
           <h2 class="font-serif-display h4 mb-0" style="color: var(--warna-ink);">Jika Anda Menemukan Barang</h2>
         </div>
         <ol class="small text-muted d-flex flex-column gap-2 ps-3 mb-3">
-          <li>Serahkan barang langsung ke <strong>Pos Lost &amp; Found (Gedung Rektorat)</strong> atau pos keamanan gedung terdekat.</li>
+          <li>Serahkan barang langsung ke <strong>Pos Induk Kampus 1</strong> atau pos keamanan gedung terdekat.</li>
           <li>Petugas akan mencatat identitas penemu, lokasi, waktu, serta mengambil <strong>3 foto sudut</strong> (Depan, Belakang, Samping).</li>
           <li>Barang disimpan aman dan dipublikasikan ke katalog setelah diverifikasi.</li>
         </ol>

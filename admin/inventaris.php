@@ -457,7 +457,7 @@ require __DIR__ . '/../includes/topbar_admin.php';
           </div>
           <div class="mb-2">
             <label class="form-label small fw-semibold">Lokasi penyimpanan *</label>
-            <input type="text" name="storage_location" class="form-control form-control-sm" value="Pos Induk" required>
+            <input type="text" name="storage_location" class="form-control form-control-sm" value="Pos Induk Kampus 1" required>
           </div>
           <div class="mb-2">
             <label class="form-label small fw-semibold">Deskripsi *</label>

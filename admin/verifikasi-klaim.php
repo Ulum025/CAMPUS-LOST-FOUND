@@ -9,10 +9,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['claim_id'], $_POST['d
     $decision = $_POST['decision']; // approve | reject
     $notes = trim($_POST['notes'] ?? '');
     $pickupAt = trim($_POST['pickup_at'] ?? '');
-    $pickupLoc = trim($_POST['pickup_location'] ?? 'Pos Induk Lost & Found (Gedung Rektorat)');
-    if ($pickupLoc === '') {
-        $pickupLoc = 'Pos Induk Lost & Found (Gedung Rektorat)';
-    }
+    $pickupLoc = 'Pos Induk Kampus 1';
 
     $clStmt = $pdo->prepare('SELECT cl.*, r.item_name, r.public_code FROM claims cl JOIN reports r ON r.report_id = cl.report_id WHERE cl.claim_id = ? LIMIT 1');
     $clStmt->execute([$cid]);
@@ -104,6 +101,13 @@ $historyClaims = $histStmt->fetchAll();
 
 $claims = array_merge($pendingClaims, $historyClaims);
 $countKlaim = count($pendingClaims);
+
+// Ambil seluruh foto barang (Depan, Belakang, Samping, Detail) untuk slider di modal verifikasi
+$photosByReport = [];
+$photoRows = $pdo->query("SELECT report_id, photo_url, angle FROM report_photos ORDER BY FIELD(angle, 'front', 'back', 'side', 'detail'), photo_id ASC")->fetchAll();
+foreach ($photoRows as $pr) {
+    $photosByReport[(int) $pr['report_id']][] = $pr;
+}
 
 $pageTitle = 'Verifikasi Klaim';
 require __DIR__ . '/../includes/topbar_admin.php';
@@ -296,82 +300,47 @@ require __DIR__ . '/../includes/topbar_admin.php';
           <?= csrfField() ?>
           <input type="hidden" name="claim_id" value="<?= (int) $cl['claim_id'] ?>">
           <div class="modal-body <?= !$isPending ? 'pb-4' : '' ?>">
-            <div class="row g-3 mb-3">
-              <div class="col-md-6">
-                <div class="p-3 rounded-3 bg-light border h-100 small">
+            <div class="row g-3 mb-3 align-items-stretch">
+              <!-- Kolom Kiri: Data & Bukti dari Mahasiswa -->
+              <div class="col-md-6 d-flex flex-column gap-2">
+                <div class="p-3 rounded-3 bg-light border small">
                   <div class="fw-bold mb-1" style="color: var(--warna-ink);">Keterangan Pengaju (<?= e($cl['claimant_name']) ?>)</div>
                   <p class="mb-2"><?= nl2br(e($cl['claim_description'])) ?></p>
                   <div><strong>Merek:</strong> <?= e($cl['brand'] ?: '-') ?> &middot; <strong>Warna:</strong> <?= e($cl['color'] ?: '-') ?></div>
                   <div><strong>No. Seri:</strong> <?= e($cl['serial_number'] ?: '-') ?></div>
-                  <?php if ($proofDisplayName !== '' || !empty($proof['note'])): ?>
-                    <div class="mt-2 p-2 px-3 rounded-3 bg-white border d-flex flex-wrap align-items-center justify-content-between gap-2">
-                      <div class="flex-grow-1" style="min-width: 0;">
-                        <div class="fw-bold small d-flex align-items-center gap-1" style="color: #173b63;">
-                          <i class="bi bi-paperclip text-primary"></i>
-                          <span>Bukti / Nota Pengaju</span>
-                        </div>
-                        <?php if ($proofLabel !== ''): ?>
-                          <div class="small text-dark text-truncate"><?= e($proofLabel) ?></div>
-                        <?php endif; ?>
-                        <?php if (!empty($proof['note'])): ?>
-                          <div class="text-muted" style="font-size: 11.5px;">Catatan: <?= e($proof['note']) ?></div>
-                        <?php endif; ?>
-                      </div>
-                      <div class="d-flex align-items-center gap-2 flex-shrink-0">
-                        <?php if ($hasProofPath): ?>
-                          <button type="button" class="btn btn-sm d-inline-flex align-items-center gap-1 rounded-3 px-2 py-1" style="border: 1px solid #2455A0; color: #2455A0; background: #fff; font-weight: 600; font-size: 12px;" data-open-proof="#proofPreviewModal<?= (int) $cl['claim_id'] ?>" data-parent-claim="#claimModal<?= (int) $cl['claim_id'] ?>">
-                            <i class="bi bi-eye"></i>
-                            <span>Lihat Bukti</span>
-                          </button>
-                          <a href="<?= e($proofUrl) ?>" download="<?= e($proofDisplayName) ?>" title="Unduh bukti" class="btn btn-sm d-inline-flex align-items-center justify-content-center rounded-3" style="width: 32px; height: 30px; background: #edf3fa; color: #173b63; border: 1px solid #d5e2f2;">
-                            <i class="bi bi-download"></i>
-                          </a>
-                        <?php else: ?>
-                          <button type="button" class="btn btn-sm d-inline-flex align-items-center gap-1 rounded-3 px-2 py-1" style="border: 1px solid #a9c1e5; color: #6c8ab5; background: #fff; font-weight: 600; font-size: 12px;" disabled title="File fisik belum tersedia (data contoh)">
-                            <i class="bi bi-eye"></i>
-                            <span>Lihat Bukti</span>
-                          </button>
-                          <button type="button" class="btn btn-sm d-inline-flex align-items-center justify-content-center rounded-3" style="width: 32px; height: 30px; background: #edf3fa; color: #7a8fa8; border: 1px solid #d5e2f2;" disabled title="File fisik belum tersedia (data contoh)">
-                            <i class="bi bi-download"></i>
-                          </button>
-                        <?php endif; ?>
-                      </div>
+                </div>
+                <div class="p-3 rounded-3 bg-light border text-center small flex-grow-1 d-flex flex-column justify-content-center">
+                  <div class="fw-semibold mb-2 text-start" style="color: var(--warna-ink);"><i class="bi bi-paperclip text-primary me-1"></i>Bukti Mahasiswa</div>
+                  <?php if ($hasProofPath):
+                    $inlineExt = strtolower(pathinfo($proof['path'], PATHINFO_EXTENSION));
+                  ?>
+                    <div class="rounded-3 border bg-white p-2 d-flex align-items-center justify-content-center" style="min-height: 155px;">
+                      <?php if ($inlineExt === 'pdf'): ?>
+                        <button type="button" class="btn btn-sm btn-outline-primary" data-open-proof="#proofPreviewModal<?= (int) $cl['claim_id'] ?>" data-parent-claim="#claimModal<?= (int) $cl['claim_id'] ?>"><i class="bi bi-file-earmark-pdf me-1"></i>Buka PDF</button>
+                      <?php else: ?>
+                        <img src="<?= e($proofUrl) ?>" alt="Bukti mahasiswa · <?= e($cl['claimant_name']) ?>" class="img-fluid rounded-2" style="max-height: 145px; object-fit: contain; cursor: zoom-in;" title="Klik untuk perbesar">
+                      <?php endif; ?>
                     </div>
+                    <div class="mt-2">
+                      <a href="<?= e($proofUrl) ?>" download="<?= e($proofDisplayName) ?>" class="btn btn-campus-mist btn-sm py-1 px-3" style="font-size: 11.5px;">
+                        <i class="bi bi-download me-1"></i>Unduh Bukti
+                      </a>
+                    </div>
+                  <?php else: ?>
+                    <div class="text-muted py-4" style="font-size: 11.5px;">Tidak ada file bukti</div>
                   <?php endif; ?>
                 </div>
               </div>
-              <div class="col-md-6">
-                <div class="p-3 rounded-3 mb-2 small" style="background: var(--warna-cream); border: 1px solid #f0e6c2;">
+
+              <!-- Kolom Kanan: Data & Foto Barang dari Petugas -->
+              <div class="col-md-6 d-flex flex-column gap-2">
+                <div class="p-3 rounded-3 small" style="background: var(--warna-cream); border: 1px solid #f0e6c2;">
                   <div class="fw-bold mb-1" style="color: var(--warna-ink);">Ciri Khusus Privat (Data Petugas)</div>
                   <p class="mb-0"><?= nl2br(e($cl['private_details'] ?: 'Tidak ada catatan privat tambahan.')) ?></p>
                 </div>
-                <div class="row g-2 small">
-                  <div class="col-6">
-                    <div class="p-2 rounded-3 bg-light border text-center h-100">
-                      <div class="fw-semibold mb-1" style="font-size: 11px;">Foto Barang</div>
-                      <?php if (!empty($cl['thumb_url'])): ?>
-                        <img src="<?= e(url($cl['thumb_url'])) ?>" alt="Foto barang" class="img-fluid rounded-2" style="max-height: 115px; object-fit: contain;">
-                      <?php else: ?>
-                        <div class="text-muted py-4" style="font-size: 11px;">Tidak ada foto</div>
-                      <?php endif; ?>
-                    </div>
-                  </div>
-                  <div class="col-6">
-                    <div class="p-2 rounded-3 bg-light border text-center h-100">
-                      <div class="fw-semibold mb-1" style="font-size: 11px;">Bukti Mahasiswa</div>
-                      <?php if ($hasProofPath):
-                        $inlineExt = strtolower(pathinfo($proof['path'], PATHINFO_EXTENSION));
-                      ?>
-                        <?php if ($inlineExt === 'pdf'): ?>
-                          <button type="button" class="btn btn-sm btn-outline-primary my-3" data-open-proof="#proofPreviewModal<?= (int) $cl['claim_id'] ?>" data-parent-claim="#claimModal<?= (int) $cl['claim_id'] ?>"><i class="bi bi-file-earmark-pdf me-1"></i>Buka PDF</button>
-                        <?php else: ?>
-                          <img src="<?= e($proofUrl) ?>" alt="Bukti mahasiswa" class="img-fluid rounded-2" style="max-height: 115px; object-fit: contain; cursor: pointer;" data-open-proof="#proofPreviewModal<?= (int) $cl['claim_id'] ?>" data-parent-claim="#claimModal<?= (int) $cl['claim_id'] ?>" title="Klik untuk perbesar">
-                        <?php endif; ?>
-                      <?php else: ?>
-                        <div class="text-muted py-4" style="font-size: 11px;">Tidak ada file bukti</div>
-                      <?php endif; ?>
-                    </div>
-                  </div>
+                <div class="p-3 rounded-3 bg-light border small flex-grow-1">
+                  <div class="fw-semibold mb-2" style="color: var(--warna-ink);"><i class="bi bi-images text-primary me-1"></i>Foto Barang (Data Petugas)</div>
+                  <?= renderItemPhotoCarousel($photosByReport[(int) $cl['report_id']] ?? [], 'claimItemCarousel' . (int) $cl['claim_id'], $cl['item_name'], 165) ?>
                 </div>
               </div>
             </div>
@@ -384,7 +353,7 @@ require __DIR__ . '/../includes/topbar_admin.php';
                 </div>
                 <div class="col-md-6">
                   <label class="form-label small fw-semibold">Lokasi pengambilan</label>
-                  <input type="text" name="pickup_location" class="form-control form-control-sm" value="<?= e($cl['pickup_location'] ?: 'Pos Induk Lost & Found (Gedung Rektorat)') ?>">
+                  <input type="text" name="pickup_location" class="form-control form-control-sm bg-light" value="Pos Induk Kampus 1" readonly required>
                 </div>
                 <div class="col-12">
                   <label class="form-label small fw-semibold">Catatan persetujuan (opsional)</label>
@@ -477,7 +446,7 @@ require __DIR__ . '/../includes/topbar_admin.php';
               </div>
               <div class="mb-2">
                 <label class="form-label fw-semibold">Lokasi pengambilan</label>
-                <input type="text" name="pickup_location" class="form-control form-control-sm" value="<?= e($cl['pickup_location'] ?: ($cl['storage_location'] ?: 'Pos Induk Lost & Found (Gedung Rektorat)')) ?>" required>
+                <input type="text" name="pickup_location" class="form-control form-control-sm bg-light" value="Pos Induk Kampus 1" readonly required>
               </div>
               <div>
                 <label class="form-label fw-semibold">Catatan petugas (opsional)</label>

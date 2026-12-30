@@ -679,3 +679,63 @@ function handoverDocUrl(int $handoverId, string $type = 'handover', ?string $sco
     $resolvedScope = $scope ?? sessionScope();
     return url('lihat-dokumen.php?id=' . $handoverId . '&type=' . ($type === 'identity' ? 'identity' : 'handover') . '&scope=' . ($resolvedScope === 'admin' ? 'admin' : 'student'));
 }
+
+/**
+ * Render carousel/slider foto barang petugas (Depan, Belakang, Samping, Detail).
+ */
+function renderItemPhotoCarousel(array $photos, string $carouselId, string $itemName = 'Barang', int $height = 175): string
+{
+    if (empty($photos)) {
+        return '<div class="text-muted py-4 text-center" style="font-size: 11.5px;">Tidak ada foto barang.</div>';
+    }
+
+    $angleLabels = [
+        'front'  => 'Depan',
+        'back'   => 'Belakang',
+        'side'   => 'Samping',
+        'detail' => 'Detail',
+    ];
+    $total = count($photos);
+    $imgMaxH = max(90, $height - 16);
+
+    $html = '<div id="' . e($carouselId) . '" class="carousel slide clf-photo-carousel" data-bs-ride="false" data-bs-touch="true">';
+    $html .= '<div class="carousel-inner rounded-3 border" style="background: var(--warna-mist);">';
+
+    foreach ($photos as $idx => $p) {
+        $active = $idx === 0 ? ' active' : '';
+        $angleKey = $p['angle'] ?? 'front';
+        $label = $angleLabels[$angleKey] ?? ucfirst((string) $angleKey);
+        $src = url((string) $p['photo_url']);
+
+        $html .= '<div class="carousel-item' . $active . '">';
+        $html .= '<div class="position-relative d-flex align-items-center justify-content-center p-2" style="height: ' . $height . 'px;">';
+        $html .= '<img src="' . e($src) . '" alt="' . e('Foto ' . $itemName . ' (' . $label . ')') . '" class="img-fluid rounded-2" style="max-height: ' . $imgMaxH . 'px; object-fit: contain; cursor: zoom-in;">';
+        $html .= '<span class="clf-carousel-badge-angle">' . e($label) . '</span>';
+        if ($total > 1) {
+            $html .= '<span class="clf-carousel-badge-count">' . ($idx + 1) . ' / ' . $total . '</span>';
+        }
+        $html .= '</div></div>';
+    }
+    $html .= '</div>';
+
+    if ($total > 1) {
+        $html .= '<button class="carousel-control-prev clf-carousel-arrow" type="button" data-bs-target="#' . e($carouselId) . '" data-bs-slide="prev" aria-label="Foto sebelumnya">';
+        $html .= '<span class="clf-carousel-arrow-btn"><i class="bi bi-chevron-left"></i></span>';
+        $html .= '</button>';
+        $html .= '<button class="carousel-control-next clf-carousel-arrow" type="button" data-bs-target="#' . e($carouselId) . '" data-bs-slide="next" aria-label="Foto berikutnya">';
+        $html .= '<span class="clf-carousel-arrow-btn"><i class="bi bi-chevron-right"></i></span>';
+        $html .= '</button>';
+
+        $html .= '<div class="d-flex justify-content-center flex-wrap gap-1 mt-2">';
+        foreach ($photos as $idx => $p) {
+            $angleKey = $p['angle'] ?? 'front';
+            $label = $angleLabels[$angleKey] ?? ucfirst((string) $angleKey);
+            $activeCls = $idx === 0 ? ' active' : '';
+            $html .= '<button type="button" class="clf-carousel-pill' . $activeCls . '" data-bs-target="#' . e($carouselId) . '" data-bs-slide-to="' . $idx . '">' . e($label) . '</button>';
+        }
+        $html .= '</div>';
+    }
+
+    $html .= '</div>';
+    return $html;
+}

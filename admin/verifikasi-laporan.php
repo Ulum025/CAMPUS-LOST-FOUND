@@ -73,10 +73,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['entity_type'], $_POST
                     redirect('admin/verifikasi-laporan.php');
                 }
                 $pickupAt = trim($_POST['pickup_at'] ?? '');
-                $pickupLoc = trim($_POST['pickup_location'] ?? 'Pos Induk Lost & Found (Gedung Rektorat)');
-                if ($pickupLoc === '') {
-                    $pickupLoc = 'Pos Induk Lost & Found (Gedung Rektorat)';
-                }
+                $pickupLoc = 'Pos Induk Kampus 1';
                 $pickupDt = $pickupAt !== '' ? date('Y-m-d H:i:s', strtotime($pickupAt)) : date('Y-m-d 10:00:00', strtotime('+1 day'));
 
                 $pdo->prepare("UPDATE claims SET claim_status = 'approved', pickup_at = ?, pickup_location = ? WHERE claim_id = ?")
@@ -547,64 +544,45 @@ require __DIR__ . '/../includes/topbar_admin.php';
           <button type="button" class="btn-close m-0" data-bs-dismiss="modal" aria-label="Tutup"></button>
         </div>
         <div class="modal-body pt-2 pb-4 small">
-          <div class="row g-3">
-            <div class="col-md-6">
-              <div class="p-3 rounded-3 bg-light border h-100">
+          <div class="row g-3 align-items-stretch">
+            <!-- Kolom Kiri: Data & Bukti dari Mahasiswa -->
+            <div class="col-md-6 d-flex flex-column gap-2">
+              <div class="p-3 rounded-3 bg-light border">
                 <div class="fw-bold mb-1" style="color: var(--warna-ink);">Pengaju: <?= e($raw['reporter_name']) ?></div>
                 <p class="mb-2"><?= nl2br(e($raw['claim_description'])) ?></p>
                 <div><strong>Merek:</strong> <?= e($raw['brand'] ?: '-') ?> &middot; <strong>Warna:</strong> <?= e($raw['color'] ?: '-') ?></div>
                 <div><strong>No. Seri:</strong> <?= e($raw['serial_number'] ?: '-') ?></div>
-                <?php if ($proofDisplayName !== '' || !empty($proof['note'])): ?>
-                  <div class="mt-2 p-2 px-3 rounded-3 bg-white border d-flex flex-wrap align-items-center justify-content-between gap-2">
-                    <div class="flex-grow-1" style="min-width: 0;">
-                      <div class="fw-bold"><i class="bi bi-paperclip text-primary me-1"></i>Bukti / Nota Pengaju</div>
-                      <?php if ($proofDisplayName !== ''): ?><div class="text-truncate"><?= e($proofDisplayName) ?></div><?php endif; ?>
-                      <?php if (!empty($proof['note'])): ?><div class="text-muted">Catatan: <?= e($proof['note']) ?></div><?php endif; ?>
-                    </div>
-                    <?php if ($hasProofPath): ?>
-                      <div class="d-flex gap-1">
-                        <button type="button" class="btn btn-sm btn-outline-primary" data-open-submodal="#vProofModal<?= $q['id'] ?>" data-parent-modal="#queueClaimModal<?= $q['id'] ?>">Lihat Bukti</button>
-                        <a href="<?= e($proofUrl) ?>" download="<?= e($proofDisplayName) ?>" class="btn btn-sm btn-light border"><i class="bi bi-download"></i></a>
-                      </div>
+              </div>
+              <div class="p-3 rounded-3 bg-light border text-center flex-grow-1 d-flex flex-column justify-content-center">
+                <div class="fw-semibold mb-2 text-start" style="color: var(--warna-ink);"><i class="bi bi-paperclip text-primary me-1"></i>Bukti Mahasiswa</div>
+                <?php if ($hasProofPath): ?>
+                  <div class="rounded-3 border bg-white p-2 d-flex align-items-center justify-content-center" style="min-height: 155px;">
+                    <?php if ($proofExt === 'pdf'): ?>
+                      <button type="button" class="btn btn-sm btn-outline-primary" data-open-submodal="#vProofModal<?= $q['id'] ?>" data-parent-modal="#queueClaimModal<?= $q['id'] ?>"><i class="bi bi-file-earmark-pdf me-1"></i>Buka PDF</button>
+                    <?php else: ?>
+                      <img src="<?= e($proofUrl) ?>" alt="Bukti mahasiswa · <?= e($raw['reporter_name']) ?>" class="img-fluid rounded-2" style="max-height: 145px; object-fit: contain; cursor: zoom-in;" title="Klik untuk perbesar">
                     <?php endif; ?>
                   </div>
+                  <div class="mt-2">
+                    <a href="<?= e($proofUrl) ?>" download="<?= e($proofDisplayName) ?>" class="btn btn-campus-mist btn-sm py-1 px-3" style="font-size: 11.5px;">
+                      <i class="bi bi-download me-1"></i>Unduh Bukti
+                    </a>
+                  </div>
+                <?php else: ?>
+                  <div class="text-muted py-4" style="font-size: 11.5px;">Belum ada file bukti</div>
                 <?php endif; ?>
               </div>
             </div>
-            <div class="col-md-6">
-              <div class="p-3 rounded-3 mb-3" style="background: var(--warna-cream); border: 1px solid #f0e6c2;">
+
+            <!-- Kolom Kanan: Data & Foto Barang dari Petugas -->
+            <div class="col-md-6 d-flex flex-column gap-2">
+              <div class="p-3 rounded-3" style="background: var(--warna-cream); border: 1px solid #f0e6c2;">
                 <div class="fw-bold mb-1" style="color: var(--warna-ink);">Ciri Khusus Privat (Data Petugas)</div>
                 <p class="mb-0"><?= nl2br(e($raw['private_details'] ?: 'Tidak ada catatan privat tambahan.')) ?></p>
               </div>
-              <?php
-              $clItemPhotos = $photosByReport[(int) $raw['report_id']] ?? [];
-              $clItemThumb = !empty($clItemPhotos[0]['photo_url']) ? $clItemPhotos[0]['photo_url'] : null;
-              ?>
-              <div class="row g-2">
-                <div class="col-6">
-                  <div class="p-2 rounded-3 bg-light border text-center h-100">
-                    <div class="fw-semibold mb-1" style="font-size: 11px; color: var(--warna-ink);">Foto Barang Temuan</div>
-                    <?php if ($clItemThumb): ?>
-                      <img src="<?= e(url($clItemThumb)) ?>" alt="Foto barang" class="img-fluid rounded-2" style="max-height: 120px; object-fit: contain;">
-                    <?php else: ?>
-                      <div class="text-muted py-4" style="font-size: 11px;">Tidak ada foto</div>
-                    <?php endif; ?>
-                  </div>
-                </div>
-                <div class="col-6">
-                  <div class="p-2 rounded-3 bg-light border text-center h-100">
-                    <div class="fw-semibold mb-1" style="font-size: 11px; color: var(--warna-ink);">Foto Bukti Mahasiswa</div>
-                    <?php if ($hasProofPath): ?>
-                      <?php if ($proofExt === 'pdf'): ?>
-                        <button type="button" class="btn btn-sm btn-outline-primary my-3" data-open-submodal="#vProofModal<?= $q['id'] ?>" data-parent-modal="#queueClaimModal<?= $q['id'] ?>"><i class="bi bi-file-earmark-pdf me-1"></i>Buka PDF</button>
-                      <?php else: ?>
-                        <img src="<?= e($proofUrl) ?>" alt="Bukti mahasiswa" class="img-fluid rounded-2" style="max-height: 120px; object-fit: contain; cursor: pointer;" data-open-submodal="#vProofModal<?= $q['id'] ?>" data-parent-modal="#queueClaimModal<?= $q['id'] ?>" title="Klik untuk perbesar">
-                      <?php endif; ?>
-                    <?php else: ?>
-                      <div class="text-muted py-4" style="font-size: 11px;">Belum ada file bukti</div>
-                    <?php endif; ?>
-                  </div>
-                </div>
+              <div class="p-3 rounded-3 bg-light border flex-grow-1">
+                <div class="fw-semibold mb-2" style="color: var(--warna-ink);"><i class="bi bi-images text-primary me-1"></i>Foto Barang (Data Petugas)</div>
+                <?= renderItemPhotoCarousel($photosByReport[(int) $raw['report_id']] ?? [], 'queueClaimCarousel' . $q['id'], $raw['item_name'], 165) ?>
               </div>
             </div>
           </div>
@@ -667,7 +645,7 @@ require __DIR__ . '/../includes/topbar_admin.php';
             </div>
             <div class="mb-2">
               <label class="form-label fw-semibold">Lokasi pengambilan</label>
-              <input type="text" name="pickup_location" class="form-control form-control-sm" value="<?= e($raw['storage_location'] ?: 'Pos Induk Lost & Found (Gedung Rektorat)') ?>" required>
+              <input type="text" name="pickup_location" class="form-control form-control-sm bg-light" value="Pos Induk Kampus 1" readonly required>
             </div>
             <div>
               <label class="form-label fw-semibold">Catatan petugas (opsional)</label>
@@ -728,33 +706,23 @@ require __DIR__ . '/../includes/topbar_admin.php';
             $hvProof = json_decode($v['proof_of_ownership'] ?? '{}', true) ?: [];
             $hvHasPath = !empty($hvProof['path']);
             $hvExt = $hvHasPath ? strtolower(pathinfo($hvProof['path'], PATHINFO_EXTENSION)) : '';
-            $hvItemThumb = $photosByReport[(int) $v['report_id']][0]['photo_url'] ?? null;
+            $hvRepPhotos = $photosByReport[(int) $v['report_id']] ?? [];
           ?>
-            <div class="row g-2">
-              <div class="col-6">
-                <div class="p-2 rounded-3 bg-light border text-center h-100">
-                  <div class="fw-semibold mb-1" style="font-size: 11px;">Foto Barang</div>
-                  <?php if ($hvItemThumb): ?>
-                    <img src="<?= e(url($hvItemThumb)) ?>" alt="" class="img-fluid rounded-2" style="max-height: 110px; object-fit: contain;">
-                  <?php else: ?>
-                    <div class="text-muted py-3" style="font-size: 11px;">Tidak ada foto</div>
-                  <?php endif; ?>
-                </div>
-              </div>
-              <div class="col-6">
-                <div class="p-2 rounded-3 bg-light border text-center h-100">
-                  <div class="fw-semibold mb-1" style="font-size: 11px;">Bukti Mahasiswa</div>
-                  <?php if ($hvHasPath): ?>
-                    <?php if ($hvExt === 'pdf'): ?>
-                      <a href="<?= e(url($hvProof['path'])) ?>" target="_blank" rel="noopener" class="btn btn-sm btn-outline-primary my-3"><i class="bi bi-file-earmark-pdf me-1"></i>Buka PDF</a>
-                    <?php else: ?>
-                      <a href="<?= e(url($hvProof['path'])) ?>" target="_blank" rel="noopener"><img src="<?= e(url($hvProof['path'])) ?>" alt="" class="img-fluid rounded-2" style="max-height: 110px; object-fit: contain;"></a>
-                    <?php endif; ?>
-                  <?php else: ?>
-                    <div class="text-muted py-3" style="font-size: 11px;">Tidak ada file bukti</div>
-                  <?php endif; ?>
-                </div>
-              </div>
+            <div class="p-2 px-3 rounded-3 bg-light border text-center">
+              <div class="fw-semibold mb-2 text-start" style="font-size: 11.5px; color: var(--warna-ink);"><i class="bi bi-paperclip text-primary me-1"></i>Bukti Mahasiswa</div>
+              <?php if ($hvHasPath): ?>
+                <?php if ($hvExt === 'pdf'): ?>
+                  <a href="<?= e(url($hvProof['path'])) ?>" target="_blank" rel="noopener" class="btn btn-sm btn-outline-primary my-2"><i class="bi bi-file-earmark-pdf me-1"></i>Buka PDF</a>
+                <?php else: ?>
+                  <a href="<?= e(url($hvProof['path'])) ?>" target="_blank" rel="noopener"><img src="<?= e(url($hvProof['path'])) ?>" alt="Bukti mahasiswa" class="img-fluid rounded-2" style="max-height: 130px; object-fit: contain; cursor: zoom-in;"></a>
+                <?php endif; ?>
+              <?php else: ?>
+                <div class="text-muted py-3" style="font-size: 11px;">Tidak ada file bukti</div>
+              <?php endif; ?>
+            </div>
+            <div class="p-2 px-3 rounded-3 bg-light border">
+              <div class="fw-semibold mb-2" style="font-size: 11.5px; color: var(--warna-ink);"><i class="bi bi-images text-primary me-1"></i>Foto Barang (Data Petugas)</div>
+              <?= renderItemPhotoCarousel($hvRepPhotos, 'histClaimCarousel' . (int) $v['verification_id'], $v['item_name'], 150) ?>
             </div>
           <?php else:
             $hvRepPhotos = $photosByReport[(int) $v['report_id']] ?? [];

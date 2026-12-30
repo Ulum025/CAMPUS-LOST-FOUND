@@ -40,7 +40,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['create_found'])) {
     $location = $campus !== '' ? buildLocationString($campus, $building, $locationDetail) : trim($_POST['location'] ?? '');
     $reportDate = trim($_POST['report_date'] ?? '');
     $finderName = trim($_POST['finder_name'] ?? '');
-    $storageLoc = trim($_POST['storage_location'] ?? '');
+    $storageLoc = 'Pos Induk Kampus 1';
     $description = trim($_POST['description'] ?? '');
     $privateDetails = trim($_POST['private_details'] ?? '');
     $publishNow = isset($_POST['publish_now']);
@@ -51,7 +51,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['create_found'])) {
     if ($campus === '' || $building === '' || $locationDetail === '') $errs[] = 'Kampus, gedung, dan detail lokasi wajib diisi.';
     if ($reportDate === '' || strtotime($reportDate) === false) $errs[] = 'Waktu ditemukan wajib diisi.';
     if ($finderName === '') $errs[] = 'Nama penemu wajib diisi.';
-    if ($storageLoc === '') $errs[] = 'Lokasi penyimpanan wajib diisi.';
     if ($description === '') $errs[] = 'Deskripsi barang wajib diisi.';
     if ($privateDetails === '') $errs[] = 'Ciri khusus (privat petugas) wajib diisi.';
 
@@ -380,7 +379,7 @@ foreach ($reports as $r):
             </div>
             <div class="col-md-6">
               <label class="form-label small fw-semibold">Lokasi penyimpanan *</label>
-              <input type="text" name="storage_location" class="form-control" placeholder="Contoh: Pos Induk · Loker A2" required>
+              <input type="text" name="storage_location" class="form-control bg-light" value="Pos Induk Kampus 1" readonly required>
             </div>
             <div class="col-12">
               <label class="form-label small fw-semibold">Deskripsi barang *</label>
