@@ -14,9 +14,9 @@ function getDbConnection(): PDO
         return $pdo;
     }
 
-    // Default mengarah ke MariaDB XAMPP lokal (port 3307), bisa ditimpa lewat environment variable
+    // Default mengarah ke MariaDB XAMPP lokal (port 3306), bisa ditimpa lewat environment variable
     $host = getenv('DB_HOST') ?: '127.0.0.1';
-    $port = getenv('DB_PORT') ?: '3307';
+    $port = getenv('DB_PORT') ?: '3306';
     $dbname = getenv('DB_NAME') ?: 'campus_lost_found';
     $username = getenv('DB_USER') ?: 'root';
     $password = getenv('DB_PASS') !== false ? getenv('DB_PASS') : '';

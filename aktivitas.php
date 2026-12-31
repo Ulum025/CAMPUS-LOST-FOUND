@@ -90,11 +90,20 @@ require __DIR__ . '/includes/header_student.php';
             </tr>
           </thead>
           <tbody>
-            <?php foreach ($myReports as $r): ?>
+            <?php foreach ($myReports as $r):
+              $isPublishedRep = in_array($r['status'], ['published', 'claim', 'returned', 'closed'], true);
+            ?>
               <tr>
                 <td class="fw-semibold text-nowrap"><?= e($r['public_code'] ?? '-') ?></td>
                 <td>
-                  <div class="fw-semibold" style="color: var(--warna-ink);"><?= e($r['item_name']) ?></div>
+                  <?php if ($isPublishedRep): ?>
+                    <a href="<?= e(url('detail-barang.php?id=' . (int) $r['report_id'])) ?>" class="fw-semibold text-decoration-none d-inline-flex align-items-center gap-1" style="color: var(--warna-ink);" title="Buka postingan di katalog">
+                      <span><?= e($r['item_name']) ?></span>
+                      <i class="bi bi-box-arrow-up-right text-primary" style="font-size: 11.5px;"></i>
+                    </a>
+                  <?php else: ?>
+                    <div class="fw-semibold" style="color: var(--warna-ink);"><?= e($r['item_name']) ?></div>
+                  <?php endif; ?>
                   <div class="small text-muted"><?= e($r['category_name']) ?></div>
                 </td>
                 <td><?= $r['report_type'] === 'lost' ? 'Hilang' : 'Ditemukan' ?></td>
@@ -106,6 +115,11 @@ require __DIR__ . '/includes/header_student.php';
                     <div class="small text-muted mt-1" style="font-size: 11.5px;">Catatan petugas: <?= e($r['verification_notes']) ?></div>
                   <?php endif; ?>
                   <div class="d-flex flex-wrap gap-1 mt-1">
+                    <?php if ($isPublishedRep): ?>
+                      <a href="<?= e(url('detail-barang.php?id=' . (int) $r['report_id'])) ?>" class="btn btn-campus-primary btn-sm py-0 px-2" style="font-size: 11.5px;">
+                        <i class="bi bi-box-arrow-up-right me-1"></i>Lihat Postingan
+                      </a>
+                    <?php endif; ?>
                     <button type="button" class="btn btn-campus-mist btn-sm py-0 px-2" style="font-size: 11.5px;" data-bs-toggle="modal" data-bs-target="#repTimelineModal<?= (int) $r['report_id'] ?>">
                       <i class="bi bi-clock-history me-1"></i>Timeline
                     </button>
@@ -256,7 +270,13 @@ require __DIR__ . '/includes/header_student.php';
               </li>
             <?php endforeach; ?>
           </ul>
-          <?php if ($r['status'] === 'rejected'): ?>
+          <?php if (in_array($r['status'], ['published', 'claim', 'returned', 'closed'], true)): ?>
+            <div class="mt-3 pt-3 border-top">
+              <a href="<?= e(url('detail-barang.php?id=' . (int) $r['report_id'])) ?>" class="btn btn-campus-primary btn-sm w-100">
+                <i class="bi bi-box-arrow-up-right me-1"></i> Lihat Postingan di Katalog &rarr;
+              </a>
+            </div>
+          <?php elseif ($r['status'] === 'rejected'): ?>
             <div class="mt-3 pt-3 border-top">
               <a href="<?= e(url('lapor-hilang.php')) ?>" class="btn btn-campus-danger btn-sm w-100">Perbaiki &amp; Ajukan Laporan Ulang &rarr;</a>
             </div>

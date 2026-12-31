@@ -2,14 +2,22 @@
 require_once __DIR__ . '/config/app.php';
 $pdo = getDbConnection();
 
-// Ambil 5 barang temuan terbaru yang sudah dipublikasikan
+// Ambil 6 barang temuan & laporan kehilangan terbaru yang sudah dipublikasikan
 $stmt = $pdo->query("
     SELECT r.*, c.category_name,
-           (SELECT rp.photo_url FROM report_photos rp WHERE rp.report_id = r.report_id ORDER BY rp.photo_id ASC LIMIT 1) AS thumb_url
+           (SELECT rp.photo_url FROM report_photos rp WHERE rp.report_id = r.report_id ORDER BY rp.photo_id ASC LIMIT 1) AS thumb_url,
+           COALESCE(
+               (SELECT MAX(v.verified_at)
+                FROM verifications v
+                WHERE v.report_id = r.report_id
+                  AND v.verification_type = 'report'
+                  AND v.verification_status = 'approved'),
+               r.created_at
+           ) AS published_at
     FROM reports r
     JOIN categories c ON c.category_id = r.category_id
-    WHERE r.report_type = 'found' AND r.status IN ('published', 'claim')
-    ORDER BY r.report_date DESC
+    WHERE r.report_type IN ('found', 'lost') AND r.status IN ('published', 'claim')
+    ORDER BY published_at DESC, r.report_id DESC
     LIMIT 6
 ");
 $foundItems = $stmt->fetchAll();
@@ -98,10 +106,10 @@ require __DIR__ . '/includes/header_student.php';
     </div>
   </div>
 
-  <!-- Barang Terbaru Ditemukan -->
+  <!-- Laporan & Barang Terbaru -->
   <div class="d-flex justify-content-between align-items-center mb-3">
     <h2 class="font-serif-display h3 mb-0" style="color: var(--warna-ink);">
-      <i class="bi bi-stars text-warning me-1"></i> Barang Terbaru Ditemukan
+      <i class="bi bi-stars text-warning me-1"></i> Laporan &amp; Barang Terbaru
     </h2>
     <a href="<?= e(url('katalog.php')) ?>" class="text-decoration-none fw-semibold small" style="color: var(--warna-ink);">
       Lihat Semua &rarr;
@@ -110,7 +118,7 @@ require __DIR__ . '/includes/header_student.php';
 
   <div class="row g-4 mb-5">
     <?php foreach ($foundItems as $cardIndex => $item):
-      $cardIcon = 'bi-box-seam';
+      $cardIcon = ($item['report_type'] ?? 'found') === 'lost' ? 'bi-search' : 'bi-box-seam';
       $showPublicCode = false;
       require __DIR__ . '/includes/item_card.php';
     endforeach; ?>

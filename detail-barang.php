@@ -7,14 +7,23 @@ $stmt = $pdo->prepare("
     SELECT r.*, c.category_name
     FROM reports r
     JOIN categories c ON c.category_id = r.category_id
-    WHERE r.report_id = ? AND r.report_type = 'found'
+    WHERE r.report_id = ? AND r.report_type IN ('found', 'lost')
     LIMIT 1
 ");
 $stmt->execute([$id]);
 $item = $stmt->fetch();
 
 if (!$item) {
-    setFlash('warning', 'Barang temuan tidak ditemukan.');
+    setFlash('warning', 'Barang atau laporan tidak ditemukan.');
+    redirect('katalog.php');
+}
+
+$isLost = $item['report_type'] === 'lost';
+$isPublicStatus = in_array($item['status'], ['published', 'claim', 'returned', 'closed'], true);
+$curStudent = currentStudent();
+$isOwner = $curStudent && !empty($item['user_id']) && (int) $curStudent['user_id'] === (int) $item['user_id'];
+if (!$isPublicStatus && !isAdmin() && !$isOwner) {
+    setFlash('warning', 'Postingan ini belum dipublikasikan.');
     redirect('katalog.php');
 }
 
@@ -81,8 +90,12 @@ require __DIR__ . '/includes/header_student.php';
 
       <!-- Informasi Barang -->
       <div class="col-lg-6">
-        <div class="d-flex align-items-center gap-2 mb-2">
-          <span class="badge rounded-pill text-bg-light border"><?= e($item['public_code'] ?? 'FND-' . $item['report_id']) ?></span>
+        <div class="d-flex align-items-center flex-wrap gap-2 mb-2">
+          <span class="badge rounded-pill d-inline-flex align-items-center gap-1" style="<?= $isLost ? 'background:#FCE0E0; color:#A52828;' : 'background:#DCEAFF; color:#2455A0;' ?>">
+            <i class="bi <?= $isLost ? 'bi-exclamation-circle' : 'bi-box-seam' ?>"></i>
+            <?= $isLost ? 'Laporan Kehilangan' : 'Barang Temuan' ?>
+          </span>
+          <span class="badge rounded-pill text-bg-light border"><?= e($item['public_code'] ?? (($isLost ? 'LST-' : 'FND-') . $item['report_id'])) ?></span>
           <?= renderStatusBadge($item['status']) ?>
         </div>
 
@@ -98,60 +111,80 @@ require __DIR__ . '/includes/header_student.php';
           </div>
           <div class="col-sm-6">
             <div class="p-3 rounded-3 bg-light border h-100">
-              <div class="small text-muted mb-1">Lokasi ditemukan</div>
+              <div class="small text-muted mb-1"><?= $isLost ? 'Lokasi terakhir terlihat' : 'Lokasi ditemukan' ?></div>
               <?= renderLocationChips($item['location']) ?>
             </div>
           </div>
           <div class="col-sm-6">
             <div class="p-3 rounded-3 bg-light border h-100">
-              <div class="small text-muted">Tanggal ditemukan</div>
+              <div class="small text-muted"><?= $isLost ? 'Tanggal hilang' : 'Tanggal ditemukan' ?></div>
               <div class="fw-semibold" style="color: var(--warna-ink);"><?= e(formatTanggal($item['report_date'])) ?></div>
             </div>
           </div>
-          <div class="col-sm-6">
-            <div class="p-3 rounded-3 bg-light border h-100">
-              <div class="small text-muted">Lokasi penyimpanan</div>
-              <div class="fw-semibold" style="color: var(--warna-ink);"><?= e($item['storage_location'] ?: 'Pos Induk Kampus 1') ?></div>
+          <?php if (!$isLost): ?>
+            <div class="col-sm-6">
+              <div class="p-3 rounded-3 bg-light border h-100">
+                <div class="small text-muted">Lokasi penyimpanan</div>
+                <div class="fw-semibold" style="color: var(--warna-ink);"><?= e($item['storage_location'] ?: 'Pos Induk Kampus 1') ?></div>
+              </div>
+            </div>
+          <?php endif; ?>
+        </div>
+
+        <?php if ($isLost): ?>
+          <div class="p-3 rounded-3 mb-4" style="background: var(--warna-cream); border: 1px solid #f0e6c2;">
+            <div class="small fw-semibold mb-1" style="color: var(--warna-ink);">
+              <i class="bi bi-info-circle me-1"></i> Menemukan Barang Ini?
+            </div>
+            <div class="small text-muted">
+              Jika Anda menemukan barang dengan ciri di atas, silakan serahkan ke Pos Induk Kampus 1 agar petugas dapat memverifikasi dan mengembalikannya kepada pemilik.
             </div>
           </div>
-        </div>
 
-        <div class="p-3 rounded-3 mb-4" style="background: var(--warna-cream); border: 1px solid #f0e6c2;">
-          <div class="small fw-semibold mb-1" style="color: var(--warna-ink);">
-            <i class="bi bi-shield-lock me-1"></i> Catatan Verifikasi Kepemilikan
+          <div class="d-flex flex-wrap gap-2">
+            <a href="<?= e(url('panduan.php')) ?>" class="btn btn-campus-primary px-4">
+              <i class="bi bi-geo-alt me-1"></i> Panduan Menyerahkan Barang
+            </a>
+            <a href="<?= e(url('katalog.php')) ?>" class="btn btn-campus-secondary">Lihat Semua di Katalog</a>
           </div>
-          <div class="small text-muted">
-            Ciri-ciri khusus barang disimpan secara privat oleh petugas untuk mencocokkan bukti kepemilikan saat Anda mengajukan klaim.
+        <?php else: ?>
+          <div class="p-3 rounded-3 mb-4" style="background: var(--warna-cream); border: 1px solid #f0e6c2;">
+            <div class="small fw-semibold mb-1" style="color: var(--warna-ink);">
+              <i class="bi bi-shield-lock me-1"></i> Catatan Verifikasi Kepemilikan
+            </div>
+            <div class="small text-muted">
+              Ciri-ciri khusus barang disimpan secara privat oleh petugas untuk mencocokkan bukti kepemilikan saat Anda mengajukan klaim.
+            </div>
           </div>
-        </div>
 
-        <div class="d-flex flex-wrap gap-2">
-          <?php
-          $myActiveClaimStatus = null;
-          $curUser = currentUser();
-          if ($curUser && ($curUser['role'] ?? '') === 'student') {
-              $acStmt = $pdo->prepare("SELECT claim_status FROM claims WHERE report_id = ? AND user_id = ? AND claim_status IN ('pending','approved') LIMIT 1");
-              $acStmt->execute([$item['report_id'], $curUser['user_id']]);
-              $myActiveClaimStatus = $acStmt->fetchColumn() ?: null;
-          }
-          ?>
-          <?php if ($item['status'] === 'returned' || $item['status'] === 'closed'): ?>
-            <button class="btn btn-secondary" disabled>Barang Sudah Dikembalikan</button>
-          <?php elseif ($myActiveClaimStatus === 'approved'): ?>
-            <a href="<?= e(url('jadwal-pengambilan.php')) ?>" class="btn btn-campus-primary px-4">
-              <i class="bi bi-calendar-check me-1"></i> Klaim Disetujui &middot; Lihat Jadwal
-            </a>
-          <?php elseif ($myActiveClaimStatus === 'pending'): ?>
-            <a href="<?= e(url('aktivitas.php')) ?>" class="btn btn-campus-secondary px-4">
-              <i class="bi bi-hourglass-split me-1"></i> Klaim Sedang Diverifikasi
-            </a>
-          <?php else: ?>
-            <a href="<?= e(url('ajukan-klaim.php?id=' . $item['report_id'])) ?>" class="btn btn-campus-primary px-4">
-              <i class="bi bi-patch-check me-1"></i> Ajukan Klaim Barang Ini
-            </a>
-          <?php endif; ?>
-          <a href="<?= e(url('panduan.php')) ?>" class="btn btn-campus-secondary">Lihat Panduan Pengambilan</a>
-        </div>
+          <div class="d-flex flex-wrap gap-2">
+            <?php
+            $myActiveClaimStatus = null;
+            $curUser = currentUser();
+            if ($curUser && ($curUser['role'] ?? '') === 'student') {
+                $acStmt = $pdo->prepare("SELECT claim_status FROM claims WHERE report_id = ? AND user_id = ? AND claim_status IN ('pending','approved') LIMIT 1");
+                $acStmt->execute([$item['report_id'], $curUser['user_id']]);
+                $myActiveClaimStatus = $acStmt->fetchColumn() ?: null;
+            }
+            ?>
+            <?php if ($item['status'] === 'returned' || $item['status'] === 'closed'): ?>
+              <button class="btn btn-secondary" disabled>Barang Sudah Dikembalikan</button>
+            <?php elseif ($myActiveClaimStatus === 'approved'): ?>
+              <a href="<?= e(url('jadwal-pengambilan.php')) ?>" class="btn btn-campus-primary px-4">
+                <i class="bi bi-calendar-check me-1"></i> Klaim Disetujui &middot; Lihat Jadwal
+              </a>
+            <?php elseif ($myActiveClaimStatus === 'pending'): ?>
+              <a href="<?= e(url('aktivitas.php')) ?>" class="btn btn-campus-secondary px-4">
+                <i class="bi bi-hourglass-split me-1"></i> Klaim Sedang Diverifikasi
+              </a>
+            <?php else: ?>
+              <a href="<?= e(url('ajukan-klaim.php?id=' . $item['report_id'])) ?>" class="btn btn-campus-primary px-4">
+                <i class="bi bi-patch-check me-1"></i> Ajukan Klaim Barang Ini
+              </a>
+            <?php endif; ?>
+            <a href="<?= e(url('panduan.php')) ?>" class="btn btn-campus-secondary">Lihat Panduan Pengambilan</a>
+          </div>
+        <?php endif; ?>
       </div>
     </div>
   </div>
@@ -164,7 +197,7 @@ require __DIR__ . '/includes/header_student.php';
       <div class="modal-accent-bar mt-2"></div>
       <div class="modal-header border-0 pb-0 justify-content-between align-items-start gap-2">
         <div>
-          <div class="small fw-bold text-uppercase text-muted" style="font-size: 11px;">GALERI BARANG TEMUAN</div>
+          <div class="small fw-bold text-uppercase text-muted" style="font-size: 11px;"><?= $isLost ? 'GALERI LAPORAN KEHILANGAN' : 'GALERI BARANG TEMUAN' ?></div>
           <h5 class="font-serif-display modal-title mb-0" style="color: var(--warna-ink);"><?= e($item['item_name']) ?></h5>
         </div>
         <button type="button" class="btn-close m-0" data-bs-dismiss="modal" aria-label="Tutup"></button>
